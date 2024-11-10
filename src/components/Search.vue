@@ -26,7 +26,7 @@ import axios from 'axios';
 const query = ref('');
 const probability = ref(0);
 const queryStore = useQueryStore();
-const baseURL = import.meta.env.VITE_API_BASE_URL
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'api'
 
 async function runCompletion(question) {
   try {
