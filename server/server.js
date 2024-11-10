@@ -22,7 +22,7 @@ async function runCompletion(question) {
 }
 
 const app = express();
-const PORT = process.env.BACKEND_PORT || 5173;
+const PORT = process.env.PORT || 5173;
 console.log(PORT);
 app.use(cors({
   origin: 'http://localhost:5173'
