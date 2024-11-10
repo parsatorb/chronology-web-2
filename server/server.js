@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config()
 
 const OpenAI = require('openai');
@@ -30,7 +31,6 @@ app.use(cors({
 // Middleware to parse JSON requests
 app.use(express.json());
 
-
 // Example endpoint that listens for a client request, makes an API call, and returns the result
 app.post('/api/forecast', async (req, res) => {
   try {
@@ -51,6 +51,16 @@ app.post('/api/forecast', async (req, res) => {
     });
   }
 });
+
+// Serve static frontend files in production
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(path.join(__dirname, '../dist')));
+  
+  // Catch-all route to serve `index.html` for client-side routing
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, '../dist', 'index.html'));
+  });
+}
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
