@@ -31,11 +31,11 @@ const baseURL = import.meta.env.VITE_API_BASE_URL || 'api'
 async function runCompletion(question) {
   try {
     // Make a request to the proxy endpoint on your server
-    const response = await axios.post(`${baseURL}/forecast`, {
+    const response = await axios.post(`${baseURL}/forecastv2`, {
       question: question
     });
     console.log('Server response:', response.data); // Log for debugging
-    return response.data["choices"][0]["message"]["content"];
+    return response.data["forecast"];
   } catch (error) {
     console.error('Error fetching data:', error);
   }
