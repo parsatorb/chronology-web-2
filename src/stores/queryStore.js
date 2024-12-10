@@ -6,14 +6,15 @@ export const useQueryStore = defineStore('queryStore', {
     latestAnswer: '',
   }),
   actions: {
-    addQuery(query, answer) {
+    addQuery(query, answer, percent) {
       this.queries.push({
         id: Date.now(),
         text: query,
         answer: answer,
+        percent: percent,
         createdAt: new Date().toLocaleString()
       });
-      this.latestAnswer = answer; // Store the latest answer
+      this.latestAnswer = percent; // Store the latest answer
     },
     removeQuery(id) {
       this.queries = this.queries.filter(q => q.id !== id);
