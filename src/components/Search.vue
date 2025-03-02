@@ -77,6 +77,131 @@
 import { ref } from 'vue';
 import { useQueryStore } from '@/stores/queryStore';
 import axios from 'axios';
+
+// Store and environment setup
+const queryStore = useQueryStore();
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'api';
+
+// Reactive form data
+const query = ref('');
+const today = new Date();
+
+// Helper function to format date to YYYY-MM-DD
+const formatDate = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+// Date initialization with more readable approach
+const defaultStartDate = new Date(today);
+defaultStartDate.setMonth(9); // October (0-indexed)
+defaultStartDate.setDate(12);
+
+const defaultEndDate = new Date(today);
+defaultEndDate.setMonth(10); // November (0-indexed)
+defaultEndDate.setDate(12);
+
+const defaultEvalStartDate = new Date(today);
+defaultEvalStartDate.setMonth(10); // November (0-indexed)
+defaultEvalStartDate.setDate(1);
+
+// Reactive refs for form fields
+const startDate = ref(formatDate(defaultStartDate));
+const evalStartDate = ref(formatDate(defaultEvalStartDate));
+const endDate = ref(formatDate(defaultEndDate));
+const dayInterval = ref(1);
+const numRuns = ref(10);
+
+// API interaction functions
+async function fetchForecast(question, startDate, endDate) {
+  try {
+    const response = await axios.post(`${baseURL}/forecastv2`, {
+      question,
+      start_date: startDate,
+      end_date: endDate
+    });
+    
+    console.log('Server response:', response.data);
+    return response.data.forecast;
+  } catch (error) {
+    console.error('Error fetching forecast data:', error);
+    throw error; // Rethrow to allow proper error handling by caller
+  }
+}
+
+function extractPercentage(answer) {
+  const result = answer.match(/Yes: ([0-9]+)%, No: ([0-9]+)%/);
+  if (result && result.length > 1) {
+    return parseInt(result[1], 10) / 100.0;
+  }
+  return answer; // Return original if no match
+}
+
+async function fetchDayForecast(questionText, startDateStr, endDateStr) {
+  const answer = await fetchForecast(questionText, startDateStr, endDateStr);
+  return extractPercentage(answer);
+}
+
+// Main search function
+async function handleSearch() {
+  if (!query.value.trim()) return;
+  
+  try {
+    // Get initial forecast
+    const answer = await fetchForecast(query.value, startDate.value, endDate.value);
+    const percent = extractPercentage(answer);
+    
+    // Add the query and probability to the store
+    queryStore.addQuery(query.value, answer, percent, []);
+    
+    // Calculate timeline parameters
+    const evalStartTime = new Date(evalStartDate.value).getTime();
+    const evalEndTime = new Date(endDate.value).getTime();
+    const msPerDay = 86400000;
+    const intervalMs = dayInterval.value * msPerDay;
+    const currentQueryIndex = queryStore.queries.length - 1;
+    
+    // Process each day in the evaluation period
+    for (let currentTime = evalStartTime; currentTime <= evalEndTime; currentTime += intervalMs) {
+      const currentDate = new Date(currentTime);
+      const formattedDate = formatDate(currentDate);
+      
+      // Create array of promises for parallel execution
+      const runPromises = Array(numRuns.value).fill()
+        .map(() => fetchDayForecast(query.value, startDate.value, formattedDate));
+      
+      try {
+        // Wait for all promises to resolve
+        const results = await Promise.all(runPromises);
+        
+        // Update store with new timeline data
+        queryStore.queries[currentQueryIndex].timeline.push({
+          date: formattedDate,
+          results: results
+        });
+        
+        console.log(`Timeline updated for ${formattedDate}:`, results);
+      } catch (err) {
+        console.error(`Error processing date ${formattedDate}:`, err);
+      }
+    }
+    
+    // Clear the input field after successful processing
+    query.value = '';
+    
+  } catch (error) {
+    console.error('Search operation failed:', error);
+    // You might want to add user-facing error handling here
+  }
+}
+</script>
+
+<!-- <script setup>
+import { ref } from 'vue';
+import { useQueryStore } from '@/stores/queryStore';
+import axios from 'axios';
 import async from 'async';
 
 const query = ref('');
@@ -139,16 +264,20 @@ function getPercentage(answer) {
     return answer;
 }
 
+async function searchForDay(q, startDateStr, endDateStr){
+  const answer = await runCompletion(query.value, startDateStr, endDateStr);
+  return getPercentage(answer);
+}
+
 async function handleSearch() {
   if (query.value.trim()) {
     // Simulate fetching or calculating the answer
     const answer = await runCompletion(query.value, startDate.value,
     endDate.value);
     const percent = getPercentage(answer);
-    // const answer = `The probability of "${query.value}" happening is % as of now.`;
 
     // Add the query and probability to the store
-    queryStore.addQuery(query.value, answer, percent);
+    queryStore.addQuery(query.value, answer, percent, []);
 
     // Eval time period.
     const timespan = new Date(endDate.value).getTime() - new Date(evalStartDate.value).getTime();
@@ -162,26 +291,32 @@ async function handleSearch() {
         console.log(i);
         // Launch multiple searches in parallel.
         // In the future we can make this loop parallel too.
-
-        async function searchForDay(x){
-            const d = new Date(new Date(evalStartDate.value).getTime() + i * msPerDay);
-            console.log('d', d);
-            console.log('query', query.value);
-			const newEndDate = d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
-            const answer = await runCompletion(query.value, startDate.value, newEndDate);
-            return getPercentage(answer);
+        const curDate = new Date(new Date(evalStartDate.value).getTime() + i * msPerDay);
+        console.log('curDate', curDate);
+        console.log('query', query.value);
+        const endDateStr = curDate.getUTCFullYear() + '-' + (curDate.getUTCMonth() + 1) + '-' + curDate.getUTCDate();
+        const q = query.value;
+        const startDateStr = startDate.value;
+        async function _searchForDay(x){
+          return searchForDay(q, startDateStr, endDateStr);
         }
-        async.concat(runs, searchForDay, function(err, results) {
+
+        // Concatenate multiple runs together.
+        async.concat(runs, _searchForDay, function(err, results) {
            if (err) {
              console.log(err);
            } else {
              console.log(results);
+             console.log(queryStore);
              // Add new data points to the timeline.
-           }});
+             queryStore.queries[queryStore.length - 1].timeline.push({'date': curDate.value, 'results': results});
+             console.log('new timeline:');
+             console.log(queryStore.queries[queryStore.length - 1].timeline);
+        }});
     }
 
     // Clear the input fields
     query.value = '';
   }
 }
-</script>
+</script> -->

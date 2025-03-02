@@ -150,7 +150,7 @@ app.post('/api/forecastv2', async (request, res) => {
 		const {question, start_date, end_date} = request.body;
 
 		const searchResult = await runSearch(question, start_date, end_date);
-		// Console.log(searchResult);
+		console.log(searchResult);
 		const {sys_prompt, usr_prompt} = formatPrompt(question, searchResult.results);
 
 		console.log(sys_prompt);
