@@ -88,24 +88,27 @@ const today = new Date();
 
 // Helper function to format date to YYYY-MM-DD
 const formatDate = (date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
 
 // Date initialization with more readable approach
 const defaultStartDate = new Date(today);
-defaultStartDate.setMonth(9); // October (0-indexed)
-defaultStartDate.setDate(12);
+defaultStartDate.setUTCMonth(9); // October (0-indexed)
+defaultStartDate.setUTCDate(12);
+defaultStartDate.setUTCFullYear(2024);
 
 const defaultEndDate = new Date(today);
-defaultEndDate.setMonth(10); // November (0-indexed)
-defaultEndDate.setDate(12);
+defaultEndDate.setUTCMonth(10); // November (0-indexed)
+defaultEndDate.setUTCDate(12);
+defaultEndDate.setUTCFullYear(2024);
 
 const defaultEvalStartDate = new Date(today);
-defaultEvalStartDate.setMonth(10); // November (0-indexed)
-defaultEvalStartDate.setDate(1);
+defaultEvalStartDate.setUTCMonth(10); // November (0-indexed)
+defaultEvalStartDate.setUTCDate(1);
+defaultEvalStartDate.setUTCFullYear(2024);
 
 // Reactive refs for form fields
 const startDate = ref(formatDate(defaultStartDate));
@@ -156,16 +159,21 @@ async function handleSearch() {
     // Add the query and probability to the store
     queryStore.addQuery(query.value, answer, percent, []);
     
-    // Calculate timeline parameters
-    const evalStartTime = new Date(evalStartDate.value).getTime();
-    const evalEndTime = new Date(endDate.value).getTime();
+    // Calculate the number of intervals
+    const _startDate = new Date(evalStartDate.value);
+    const _endDate = new Date(endDate.value);
+    const interval = dayInterval.value;
     const msPerDay = 86400000;
-    const intervalMs = dayInterval.value * msPerDay;
+
+    // Calculate number of days between dates (inclusive)
+    const daysDifference = Math.floor((_endDate - _startDate) / msPerDay) + 1;
+    const intervals = Math.ceil(daysDifference / interval);
     const currentQueryIndex = queryStore.queries.length - 1;
-    
-    // Process each day in the evaluation period
-    for (let currentTime = evalStartTime; currentTime <= evalEndTime; currentTime += intervalMs) {
-      const currentDate = new Date(currentTime);
+    var currentDate = new Date(_startDate);
+
+    // Loop through each interval
+    for (let i = 0; i < intervals; i++) {
+      // const currentDate = new Date(startDate);
       const formattedDate = formatDate(currentDate);
       
       // Create array of promises for parallel execution
@@ -181,11 +189,12 @@ async function handleSearch() {
           date: formattedDate,
           results: results
         });
-        
         console.log(`Timeline updated for ${formattedDate}:`, results);
       } catch (err) {
         console.error(`Error processing date ${formattedDate}:`, err);
       }
+      // Increment day
+      currentDate.setDate(currentDate.getDate() + 1);
     }
     
     // Clear the input field after successful processing
@@ -197,126 +206,3 @@ async function handleSearch() {
   }
 }
 </script>
-
-<!-- <script setup>
-import { ref } from 'vue';
-import { useQueryStore } from '@/stores/queryStore';
-import axios from 'axios';
-import async from 'async';
-
-const query = ref('');
-const probability = ref(0);
-const queryStore = useQueryStore();
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'api'
-
-// Helper function to format date to YYYY-MM-DD
-const formatDate = (date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-// Default start date: one month prior to today
-const today = new Date();
-const defaultStartDate = new Date();
-const defaultEvalStartDate = new Date();
-const defaultEndDate = new Date();
-defaultStartDate.setMonth(today.getMonth() - 1);
-defaultStartDate.setMonth(9);
-defaultStartDate.setDate(12);
-defaultEndDate.setMonth(10);
-defaultEndDate.setDate(12);
-defaultEvalStartDate.setMonth(10);
-defaultEvalStartDate.setDate(1);
-
-// Reactive data for form fields
-const startDate = ref(formatDate(defaultStartDate)); // Default to one month prior
-const evalStartDate = ref(formatDate(defaultEvalStartDate)); // Default to one month prior
-const endDate = ref(formatDate(defaultEndDate)); // Default to today
-const dayInterval = ref(1); // Default day interval
-const numRuns = ref(10); // Default day interval
-
-async function runCompletion(question, start_date, end_date) {
-  try {
-    // Make a request to the proxy endpoint on your server
-    console.log(start_date);
-    console.log(end_date);
-    const response = await axios.post(`${baseURL}/forecastv2`, {
-      question: question,
-      start_date: start_date,
-      end_date: end_date
-    });
-    console.log('Server response:', response.data); // Log for debugging
-    return response.data["forecast"];
-  } catch (error) {
-    console.error('Error fetching data:', error);
-  }
-}
-// runCompletion("Will Biden become the 47th president of the USA?");
-
-function getPercentage(answer) {
-    const result = answer.match("Yes: ([0-9]+)%, No: ([0-9]+)%");
-    console.log(result);
-    if (result) {
-        if (result.length > 1) { return parseInt(result[1]) / 100.0;}
-    }
-    return answer;
-}
-
-async function searchForDay(q, startDateStr, endDateStr){
-  const answer = await runCompletion(query.value, startDateStr, endDateStr);
-  return getPercentage(answer);
-}
-
-async function handleSearch() {
-  if (query.value.trim()) {
-    // Simulate fetching or calculating the answer
-    const answer = await runCompletion(query.value, startDate.value,
-    endDate.value);
-    const percent = getPercentage(answer);
-
-    // Add the query and probability to the store
-    queryStore.addQuery(query.value, answer, percent, []);
-
-    // Eval time period.
-    const timespan = new Date(endDate.value).getTime() - new Date(evalStartDate.value).getTime();
-    const msPerDay = 86400000;
-    const numDays = timespan / dayInterval.value / msPerDay + 1;
-    const runs = new Array(numRuns.value);
-    console.log(endDate.value, evalStartDate.value)
-    console.log('timespan', timespan, dayInterval, msPerDay);
-    console.log('num days', numDays);
-    for (var i = 0; i < numDays; i++) {
-        console.log(i);
-        // Launch multiple searches in parallel.
-        // In the future we can make this loop parallel too.
-        const curDate = new Date(new Date(evalStartDate.value).getTime() + i * msPerDay);
-        console.log('curDate', curDate);
-        console.log('query', query.value);
-        const endDateStr = curDate.getUTCFullYear() + '-' + (curDate.getUTCMonth() + 1) + '-' + curDate.getUTCDate();
-        const q = query.value;
-        const startDateStr = startDate.value;
-        async function _searchForDay(x){
-          return searchForDay(q, startDateStr, endDateStr);
-        }
-
-        // Concatenate multiple runs together.
-        async.concat(runs, _searchForDay, function(err, results) {
-           if (err) {
-             console.log(err);
-           } else {
-             console.log(results);
-             console.log(queryStore);
-             // Add new data points to the timeline.
-             queryStore.queries[queryStore.length - 1].timeline.push({'date': curDate.value, 'results': results});
-             console.log('new timeline:');
-             console.log(queryStore.queries[queryStore.length - 1].timeline);
-        }});
-    }
-
-    // Clear the input fields
-    query.value = '';
-  }
-}
-</script> -->
