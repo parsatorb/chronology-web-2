@@ -48,6 +48,13 @@ export default {
           background: computedStyle.getPropertyValue('--primary-bg').trim()
         };
       }
+    },
+    fontFamily() {
+      // Use CSS variable for font family
+      const root = document.documentElement;
+      const computedStyle = getComputedStyle(root);
+      return computedStyle.getPropertyValue('--mono-font').trim() || 
+        "'JetBrains Mono', 'IBM Plex Mono', monospace";
     }
   },
   mounted() {
@@ -100,7 +107,11 @@ export default {
                 borderDash: [2, 2]
               },
               ticks: {
-                color: this.chartColors.text
+                color: this.chartColors.text,
+                font: {
+                  family: this.fontFamily,
+                  size: 10
+                }
               }
             },
             x: {
@@ -109,7 +120,11 @@ export default {
                 borderDash: [2, 2]
               },
               ticks: {
-                color: this.chartColors.text
+                color: this.chartColors.text,
+                font: {
+                  family: this.fontFamily,
+                  size: 10
+                },
               }
             }
           },
@@ -123,7 +138,15 @@ export default {
               bodyColor: this.chartColors.text,
               borderColor: this.chartColors.grid,
               borderWidth: 1,
-              cornerRadius: 0
+              cornerRadius: 0,
+              titleFont: {
+                family: this.fontFamily,
+                size: 10
+              },
+              bodyFont: {
+                family: this.fontFamily,
+                size: 10
+              },
             }
           }
         };

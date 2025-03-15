@@ -7,7 +7,7 @@
           class="add-button"
           title="New Chart"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
           </svg>
@@ -19,7 +19,7 @@
           class="reset-button"
           title="Reset Dashboard"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter">
             <polyline points="3 6 5 6 21 6"></polyline>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
             <line x1="10" y1="11" x2="10" y2="17"></line>
@@ -78,7 +78,6 @@
       </div>
     </div>
     
-    
     <div class="dashboard-area">
       <div 
         v-for="(widget, index) in widgets" 
@@ -104,6 +103,7 @@
           <button @click="removeWidget(index)" class="close-btn">×</button>
         </div>
 
+        <!-- @blur="widget.isEditing = false" -->
         <div class="widget-content">
           <!-- Show input when editing or no chart data exists -->
           <div v-if="widget.isEditing || (!widget.chartData && !widget.isLoading)" class="search-container">
@@ -113,7 +113,8 @@
               placeholder="Enter search query"
               class="search-input"
               @keyup.enter="submitQuery(index)"
-              @blur="widget.isEditing = false"
+              @focus="showWidgetSettings(widget)"
+              @blur="handleSearchBlur($event, widget)"
             />
             <button
               @click="submitQuery(index)"
@@ -126,6 +127,53 @@
                 <path d="M20 4v7a4 4 0 0 1-4 4H4"/>
               </svg>
             </button>
+
+            <!-- Settings dropdown when input is in focus -->
+            <div 
+              v-if="widget.showSettings" 
+              class="search-settings"
+            >
+              <!-- In your search-settings section, update the date inputs -->
+              <div class="settings-row">
+                <label :for="'start-date-' + widget.id">Start Date:</label>
+                <input
+                  type="text"
+                  :id="'start-date-' + widget.id" 
+                  v-model="widget.startDate"
+                  class="date-input flatpickr-input"
+                  data-input
+                  @click="initializeDatepicker($event, widget, 'start')"
+                  @input="validateDate($event, widget, 'start')"
+                  placeholder="YYYY-MM-DD"
+                />
+              </div>
+              
+              <div class="settings-row">
+                <label :for="'end-date-' + widget.id">End Date:</label>
+                <input
+                  type="text"
+                  :id="'end-date-' + widget.id"
+                  v-model="widget.endDate"
+                  class="date-input flatpickr-input"
+                  data-input
+                  @click="initializeDatepicker($event, widget, 'end')"
+                  @input="validateDate($event, widget, 'end')"
+                  placeholder="YYYY-MM-DD"
+                />
+              </div>
+              
+              <div class="settings-row">
+                <label :for="'day-interval-' + widget.id">Day Interval:</label>
+                <input
+                  type="number"
+                  :id="'day-interval-' + widget.id"
+                  v-model="widget.dayInterval"
+                  min="1"
+                  max="30"
+                  class="number-input"
+                />
+              </div>
+            </div>
           </div>
           
           <!-- Show query text when not editing -->
@@ -169,6 +217,8 @@
 
 <script>
 import PChart from './PChart.vue';
+import flatpickr from "flatpickr";
+import "../assets/flatpickr.css"; // Custom theme
 
 export default {
   // Register with correct capitalization and name
@@ -206,8 +256,17 @@ export default {
       deep: true
     },
     // Save dark mode preference
-    darkMode() {
-      localStorage.setItem('dashboardDarkMode', this.darkMode);
+    darkMode(newValue) {
+      localStorage.setItem('dashboardDarkMode', newValue);
+      
+      // Update any open flatpickr calendars with dark mode class
+      document.querySelectorAll('.flatpickr-calendar').forEach(cal => {
+        if (newValue) {
+          cal.classList.add('dark-mode');
+        } else {
+          cal.classList.remove('dark-mode');
+        }
+      });
     }
   },
   mounted() {
@@ -216,13 +275,30 @@ export default {
     
     // Save state when user leaves/refreshes the page
     window.addEventListener('beforeunload', this.saveToLocalStorage);
+    this.cleanupFlatpickr();
   },
   beforeUnmount() {
     window.removeEventListener('mousemove', this.onMouseMove);
     window.removeEventListener('mouseup', this.onMouseUp);
     window.removeEventListener('beforeunload', this.saveToLocalStorage);
+    this.cleanupFlatpickr();
   },
   methods: {
+    // Add a dedicated cleanup method
+    cleanupFlatpickr() {
+      // Remove any stray calendar elements
+      document.querySelectorAll('.flatpickr-calendar').forEach(cal => {
+        cal.remove();
+      });
+      
+      // Destroy any flatpickr instances
+      document.querySelectorAll('.flatpickr-input').forEach(input => {
+        if (input._flatpickr) {
+          input._flatpickr.destroy();
+        }
+      });
+    },
+  
     // New methods for persistence
     saveToLocalStorage() {
       try {
@@ -237,7 +313,11 @@ export default {
             query: widget.query,
             chartData: widget.chartData,
             isEditing: false, // Always save as not editing
-            isLoading: false  // Always save as not loading
+            isLoading: false,  // Always save as not loading
+            showSettings: false, // Always save with settings closed
+            startDate: widget.startDate,
+            endDate: widget.endDate,
+            dayInterval: widget.dayInterval
           })),
           nextWidgetId: this.nextWidgetId,
           highestZIndex: this.highestZIndex
@@ -250,6 +330,7 @@ export default {
         console.error('Error saving dashboard state:', error);
       }
     },
+
     loadFromLocalStorage() {
       try {
         // Load dark mode preference
@@ -315,6 +396,7 @@ export default {
       this.lastPosition = { x: 10, y: 10 };
       console.log('Dashboard state cleared');
     },
+
     removeWidget(index) {
       this.widgets.splice(index, 1);
     },
@@ -390,6 +472,19 @@ export default {
         x: newX > this.maxPositionX ? 50 : newX,
         y: newY > this.maxPositionY ? 50 : newY
       };
+      
+      // Format today's date and a month from now for defaults
+      const today = new Date();
+      const tenDaysAgo = new Date(today);
+      tenDaysAgo.setDate(today.getDate() - 10); // Changed to ten days ago.
+      
+      const formatDate = (date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      };
+
       const newWidget = {
         id: this.nextWidgetId++,
         x: newX,
@@ -400,7 +495,11 @@ export default {
         query: '',
         chartData: null,
         isEditing: true,
-        isLoading: false
+        isLoading: false,
+        showSettings: true, // Show settings on creation
+        startDate: formatDate(tenDaysAgo), // Changed to ten days ago
+        endDate: formatDate(today),        // Default to today
+        dayInterval: 1
       };
 
       this.lastPosition.x = newX;
@@ -431,6 +530,11 @@ export default {
       });
     },
     
+    // Add a method to show settings and initialize date pickers
+    showWidgetSettings(widget) {
+      widget.showSettings = true;
+    },
+
     submitQuery(index) {
       const widget = this.widgets[index];
       if (!widget || !widget.query.trim()) return;
@@ -442,28 +546,36 @@ export default {
       // Simulated API call with data for the chart
       setTimeout(() => {
         try {
-          // Generate dates and data points
-          const days = 30;
+          // Generate dates and data points based on the interval
+          const startDate = new Date(widget.startDate);
+          const endDate = new Date(widget.endDate);
+          const interval = parseInt(widget.dayInterval, 10) || 1;
+          const msPerDay = 86400000;
+
+          // Calculate number of days between dates
+          const daysDifference = Math.floor((endDate - startDate) / msPerDay) + 1;
+          const totalPoints = Math.ceil(daysDifference / interval);
+          
           const labels = [];
           const data = [];
           
-          // Create sample data
-          let value = Math.random() * 0.5;
-          const today = new Date();
+          // Generate data for each date point
+          let currentDate = new Date(startDate);
+          let value = Math.random() * 0.5; // Starting value
           
-          for (let i = 0; i < days; i++) {
-            const date = new Date(today);
-            date.setDate(today.getDate() - (days - i - 1));
-            
+          for (let i = 0; i < totalPoints; i++) {
             // Format date for label
-            const month = date.toLocaleString('default', { month: 'short' });
-            const day = date.getDate();
+            const month = currentDate.toLocaleString('default', { month: 'short' });
+            const day = currentDate.getDate();
             labels.push(`${month} ${day}`);
             
             // Generate data point
             value += (Math.random() - 0.5) * 0.1;
             value = Math.max(0, Math.min(1, value));
             data.push(value);
+            
+            // Add days based on interval
+            currentDate.setDate(currentDate.getDate() + interval);
           }
           
           // Create chart data object
@@ -496,17 +608,177 @@ export default {
       }, 1000);
     },
 
-    generateDateRange(startDate, days) {
-      const dates = [];
-      const currentDate = new Date(startDate);
+    // Add this new method to handle the blur event
+    handleSearchBlur(event, widget) {
+      // Check if the related target (the element receiving focus) is within the settings panel
+      const relatedTarget = event.relatedTarget;
+      const isInSettings = relatedTarget && 
+        (relatedTarget.closest('.search-settings') || 
+         relatedTarget.classList.contains('search-settings'));
       
-      for (let i = 0; i < days; i++) {
-        dates.push(new Date(currentDate));
-        currentDate.setDate(currentDate.getDate() - 1);
+      // Only set isEditing to false if we're not clicking in the settings panel
+      if (!isInSettings) {
+        widget.isEditing = false;
+      }
+    },
+
+    // Add this new method for date validation
+    validateDate(event, widget, type) {
+      const input = event.target;
+      const value = input.value;
+      
+      // Simple regex for YYYY-MM-DD format
+      const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+          
+      // Remove any previous error states
+      input.classList.remove('invalid-date');
+      input.title = "";
+      
+      if (!value) {
+        // Empty values are allowed
+        return;
       }
       
-      return dates.reverse();
-    }
+      // First check format
+      if (!dateRegex.test(value)) {
+        input.classList.add('invalid-date');
+        input.title = "Invalid date format. Use YYYY-MM-DD.";
+        return;
+      }
+      
+      // Now validate date constraints
+      try {
+        const selectedDate = new Date(value);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0); // Reset time part for comparison
+        
+        if (type === 'end') {
+          // End date validation: must not be after today
+          if (selectedDate > today) {
+            input.classList.add('invalid-date');
+            input.title = "End date cannot be after today.";
+            return;
+          }
+        } else {
+          // Start date validation: must not be after end date
+          const endDate = widget.endDate ? new Date(widget.endDate) : today;
+          if (selectedDate > endDate) {
+            input.classList.add('invalid-date');
+            input.title = "Start date cannot be after end date.";
+            return;
+          }
+        }
+        
+        // If we reach here, the date is valid
+        if (type === 'start') {
+          widget.startDate = value;
+        } else {
+          widget.endDate = value;
+        }
+      } catch (e) {
+        // Date parsing error
+        input.classList.add('invalid-date');
+        input.title = "Invalid date.";
+      }
+    },
+
+    // Add a new method for on-demand initialization
+    initializeDatepicker(event, widget, type) {
+      // First clean up any existing instances
+      this.cleanupFlatpickr();
+      // Get the input that was clicked
+      const input = event.target;
+          
+      // Basic flatpickr options with enhanced controls
+      const today = new Date();
+      const endDate = widget.endDate ? new Date(widget.endDate) : today;
+      const startDate = widget.startDate ? new Date(widget.startDate) : null;
+            
+      // Basic flatpickr options with enhanced controls
+      const options = {
+        dateFormat: "Y-m-d",
+        disableMobile: true,
+        static: false,
+        appendTo: document.body,
+        positionElement: null,
+        position: "auto",
+        showAlways: false, // Don't keep open always
+        allowInput: true,
+        clickOpens: true, // Only open on click
+        closeOnSelect: true, // Close when date is selected
+
+        // Date constraints based on type
+        ...(type === 'start' 
+          ? { 
+              // For start date, max date is end date or today (whichever is earlier)
+              maxDate: new Date(Math.min(
+                endDate.getTime(),
+                today.getTime()
+              ))
+            } 
+          : { 
+              // For end date, max date is today
+              maxDate: today,
+              defaultDate: today
+            }
+        ),
+        // Ultra-minimalist arrow designs
+        prevArrow: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><line x1="8" y1="2" x2="4" y2="6" stroke="currentColor" stroke-width="1"></line><line x1="4" y1="6" x2="8" y2="10" stroke="currentColor" stroke-width="1"></line></svg>',
+        nextArrow: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><line x1="4" y1="2" x2="8" y2="6" stroke="currentColor" stroke-width="1"></line><line x1="8" y1="6" x2="4" y2="10" stroke="currentColor" stroke-width="1"></line></svg>',
+        
+        // // Custom arrow SVGs
+        // prevArrow: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2"/></svg>',
+        // nextArrow: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2"/></svg>',
+        
+        onChange: (selectedDates, dateStr, instance) => {
+      if (type === 'start') {
+            widget.startDate = dateStr;
+            
+            // Update end date picker max constraint if it's open
+            const endDateInput = document.getElementById(`end-date-${widget.id}`);
+            if (endDateInput && endDateInput._flatpickr) {
+              endDateInput._flatpickr.set('minDate', dateStr);
+            }
+          } else {
+            widget.endDate = dateStr;
+            
+            // Update start date picker max constraint if it's open
+            const startDateInput = document.getElementById(`start-date-${widget.id}`);
+            if (startDateInput && startDateInput._flatpickr) {
+              startDateInput._flatpickr.set('maxDate', dateStr);
+            }
+          }
+          
+          // Force close the calendar after selection
+          instance.close();
+        },
+        onOpen: (selectedDates, dateStr, instance) => {
+          if (instance.calendarContainer) {
+            if (this.darkMode) {
+              instance.calendarContainer.classList.add('dark-mode');
+            } else {
+              instance.calendarContainer.classList.remove('dark-mode');
+            }
+            instance.calendarContainer.style.zIndex = "99999";
+          }
+        },
+        onClose: () => {
+          this.saveToLocalStorage();
+          
+          // Clean up after closing to prevent stray calendars
+          this.$nextTick(() => {
+            this.cleanupFlatpickr();
+          });
+        }
+      };
+      // Initialize flatpickr on this input
+      flatpickr(input, options);
+      
+      // Open it immediately since it was clicked
+      if (input._flatpickr) {
+        input._flatpickr.open();
+      }
+    },
   }
 };
 </script>
@@ -557,6 +829,25 @@ export default {
   color: var(--text-color);
   /* font-family: var(--retro-font); */
   font-family: var(--mono-font);
+}
+
+/* Add this to your existing styles */
+.widget-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 30px); /* Reserve space for the close button */
+  margin-right: 5px; /* Add a small gap between title and close button */
+  flex: 1; /* Take available space */
+  font-size: 12px; /* Ensure consistent font size */
+}
+
+.widget-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  /* other existing styles... */
 }
 
 /* Apply the font to all elements */
@@ -740,10 +1031,11 @@ input:checked + .square-slider:before {
 .widget-content {
   position: relative;
   flex: 1;
-  padding: 8px;
+  padding: 8px 8px 12px 8px;
   overflow: auto;
   display: flex;
   flex-direction: column;
+  /* height: calc(100% - 30px); Account for header height */
 }
 
 /* Search container and input styling */
@@ -751,17 +1043,89 @@ input:checked + .square-slider:before {
   position: relative;
   display: flex;
   width: 100%;
-  margin-bottom: 8px;
   min-height: 24px;
+  margin-bottom: 0px;
+  flex-shrink: 0; /* Prevent shrinking */
 }
 
-.chart-container {
-  margin-top: 12px;
+.search-settings {
+  position: absolute;
+  top: 100%;
+  left: 0;
   width: 100%;
-  flex: 1; /* Take up remaining space */
-  /* height: calc(100% - 40px); Leave room for search input */
-  position: relative;
-  min-height: 100px; /* Minimum height to show something useful */
+  background-color: var(--primary-bg);
+  border: 1px solid var(--border-color);
+  z-index: 10;
+  padding: 4px;
+  font-size: 12px;
+  border-top: 0px;
+}
+
+/* Settings row spacing */
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  margin-bottom: 4px;
+  gap: 8px; /* Add consistent spacing between label and input */
+}
+
+/* Date input base styles */
+.date-input {
+  width: 84px;
+  height: 22px;
+  border: 1px solid var(--border-color);
+  background-color: var(--primary-bg);
+  color: var(--text-color);
+  font-family: var(--mono-font);
+  font-size: 12px;
+  padding: 0 4px;
+  /* Remove the focus highlight ring */
+  outline: none;
+}
+
+.date-input.invalid-date {
+  border-color: #ff0000;
+  background-color: rgba(255, 0, 0, 0.05);
+}
+
+.dark-mode .date-input.invalid-date {
+  border-color: #ff6666;
+  background-color: rgba(255, 0, 0, 0.1);
+}
+
+/* Number input matching date input style */
+.number-input {
+  width: 60px;
+  height: 22px;
+  border: 1px solid var(--border-color);
+  background-color: var(--primary-bg);
+  color: var(--text-color);
+  font-family: var(--mono-font);
+  font-size: 12px;
+  padding: 0 4px;
+  outline: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+/* Remove number input arrows */
+.number-input::-webkit-inner-spin-button,
+.number-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.number-input {
+  width: 60px;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
 }
 
 .search-input {
@@ -775,6 +1139,8 @@ input:checked + .square-slider:before {
   resize: none; /* Prevent manual resizing */
   font-size: 12px;
   box-sizing: border-box; /* Ensure padding is included in width */
+  /* Remove the focus highlight ring */
+  outline: none;
 }
 
 /* Enter button inside input */
@@ -895,7 +1261,7 @@ input[type="text"] {
   display: flex;
   align-items: center;
   padding: 4px 6px;
-  margin-bottom: 8px;
+  /* margin-bottom: 2px; */
   border: 1px solid transparent;
   cursor: pointer;
   font-family: var(--mono-font);
@@ -929,7 +1295,7 @@ input[type="text"] {
 /* Chart container */
 .chart-container {
   /* height: calc(100% - 40px); Match the loading container height */
-  margin-top: 4px;
+  margin-top: 2px;
   width: 100%;
   flex: 1; /* Take up remaining space */
   min-height: 100px; /* Minimum height */
@@ -997,11 +1363,19 @@ input[type="text"] {
   color: var(--dark-text-color);
 }
 
-/* .dark-mode .reset-button {
+.dark-mode .search-settings {
   background-color: var(--dark-primary-bg);
-  color: var(--dark-text-color);
   border-color: var(--dark-border-color);
-} */
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* Dark mode styles */
+.dark-mode .date-input,
+.dark-mode .number-input {
+  background-color: var(--dark-primary-bg);
+  border-color: var(--dark-border-color);
+  color: var(--dark-text-color);
+}
 
 .dark-mode .add-button:hover,
 .dark-mode .reset-button:hover {
