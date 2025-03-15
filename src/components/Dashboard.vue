@@ -1,4 +1,6 @@
 <template>
+  <div class="mode-div" :class="{'dark-mode': darkMode}">
+  <div class="body-container" :class="{'dark-mode': darkMode}">
   <div class="dashboard-container" :class="{'dark-mode': darkMode}">
     <div class="toolbar">
       <div class="button-group">
@@ -213,6 +215,8 @@
       </div>
     </div>
   </div>
+  </div>
+  </div>
 </template>
 
 <script>
@@ -239,6 +243,7 @@ export default {
       highestZIndex: 1,
       lastPosition: { x: 10, y: 10 }, // Track the last widget position
       positionOffset: 40, // Amount to offset each new widget
+      startingPosition: 20,
       maxPositionX: 300, // Maximum starting X position
       maxPositionY: 300  // Maximum starting Y position
     };
@@ -362,8 +367,8 @@ export default {
         // After loading widgets, update lastPosition to avoid overlap
         if (this.widgets.length > 0) {
           // Find the widget with the highest X and Y positions
-          let maxX = 50;
-          let maxY = 50;
+          let maxX = this.startingPosition;
+          let maxY = this.startingPosition;
           
           this.widgets.forEach(widget => {
             maxX = Math.max(maxX, widget.x);
@@ -443,8 +448,37 @@ export default {
       if (this.activeWidget === null) return;
       
       if (this.isDragging) {
-        this.widgets[this.activeWidget].x = event.clientX - this.dragOffset.x;
-        this.widgets[this.activeWidget].y = event.clientY - this.dragOffset.y;
+        // Calculate potential new position
+        const newX = event.clientX - this.dragOffset.x;
+        const newY = event.clientY - this.dragOffset.y;
+        
+        // Get viewport dimensions
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        
+        // Get widget dimensions
+        const widget = this.widgets[this.activeWidget];
+        const headerHeight = 30; // Adjust to match your header height
+        const minVisibleWidth = 100; // Minimum width of header that must remain visible
+        
+        // Apply constraints
+        // Top constraint - don't allow above viewport
+        const constrainedY = Math.max(0, newY);
+        
+        // Left constraint - keep at least minVisibleWidth pixels visible
+        const constrainedX = Math.max(-(widget.width - minVisibleWidth), newX);
+        
+        // Right constraint - keep at least minVisibleWidth pixels visible
+        const maxX = viewportWidth - minVisibleWidth;
+        const rightConstrained = Math.min(maxX, constrainedX);
+        
+        // Bottom constraint - keep at least the header visible
+        const maxY = viewportHeight - headerHeight;
+        const bottomConstrained = Math.min(maxY, constrainedY);
+        
+        // Apply the constrained position
+        this.widgets[this.activeWidget].x = rightConstrained;
+        this.widgets[this.activeWidget].y = bottomConstrained;
       }
       
       if (this.isResizing) {
@@ -454,6 +488,20 @@ export default {
         this.widgets[this.activeWidget].width = Math.max(200, this.resizeInitial.width + dx);
         this.widgets[this.activeWidget].height = Math.max(150, this.resizeInitial.height + dy);
       }
+      // if (this.activeWidget === null) return;
+      
+      // if (this.isDragging) {
+      //   this.widgets[this.activeWidget].x = event.clientX - this.dragOffset.x;
+      //   this.widgets[this.activeWidget].y = event.clientY - this.dragOffset.y;
+      // }
+      
+      // if (this.isResizing) {
+      //   const dx = event.clientX - this.resizeInitial.x;
+      //   const dy = event.clientY - this.resizeInitial.y;
+        
+      //   this.widgets[this.activeWidget].width = Math.max(200, this.resizeInitial.width + dx);
+      //   this.widgets[this.activeWidget].height = Math.max(150, this.resizeInitial.height + dy);
+      // }
     },
     
     onMouseUp() {
@@ -469,8 +517,8 @@ export default {
       
       // Reset position if it exceeds maximum bounds
       this.lastPosition = {
-        x: newX > this.maxPositionX ? 50 : newX,
-        y: newY > this.maxPositionY ? 50 : newY
+        x: newX > this.maxPositionX ? this.startingPosition : newX,
+        y: newY > this.maxPositionY ? this.startingPosition : newY
       };
       
       // Format today's date and a month from now for defaults
@@ -489,7 +537,7 @@ export default {
         id: this.nextWidgetId++,
         x: newX,
         y: newY,
-        width: 400,
+        width: 300,
         height: 300,
         zIndex: this.highestZIndex++,
         query: '',
@@ -789,6 +837,7 @@ export default {
   /* Light mode colors */
   --primary-bg: #ffffff;
   --secondary-bg: #f0f0f0;
+  --container-bg: #cccccc;
   --border-color: #000000;
   --text-color: #000000;
   --accent-color: #555555;
@@ -799,6 +848,7 @@ export default {
   /* Dark mode colors */
   --dark-primary-bg: #121212;
   --dark-secondary-bg: #1e1e1e;
+  --dark-container-bg: #121212;
   --dark-border-color: #ffffff;
   --dark-text-color: #ffffff;
   --dark-accent-color: #888888;
@@ -813,22 +863,35 @@ export default {
 </style>
 <style scoped>
 
-/* Base container */
-.dashboard-container {
+.body-container {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  display: flex;
-  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  /* padding: 4px; */
+  padding-bottom: 8px;
   width: 100vw;
   height: 100vh;
+  background-color: var(--container-bg);
+}
+
+/* Base container */
+.dashboard-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  /* height: calc(100vh - 12px); */
   overflow: hidden;
   background-color: var(--primary-bg);
   color: var(--text-color);
   /* font-family: var(--retro-font); */
   font-family: var(--mono-font);
+  /* padding: 6px; */
+  border: 1px solid var(--border-color);
 }
 
 /* Add this to your existing styles */
@@ -868,6 +931,8 @@ input[type="text"] {
   display: flex;
   align-items: center;
   height: 40px;
+  /* border: 1px solid var(--border-color); */
+  /* border-bottom: 0px; */
 }
 
 /* Add button group styling */
@@ -1069,6 +1134,7 @@ input:checked + .square-slider:before {
   margin-top: 4px;
   margin-bottom: 4px;
   gap: 8px; /* Add consistent spacing between label and input */
+  /* color: var(--text-color); */
 }
 
 /* Date input base styles */
@@ -1315,13 +1381,23 @@ input[type="text"] {
 }
 
 /* Dark mode styles */
+
 .dark-mode {
   background-color: var(--dark-primary-bg);
   color: var(--dark-text-color);
 }
 
+.dark-mode .body-container {
+  background-color: var(--dark-container-bg);
+}
+
+.dark-mode .dashboard-container {
+  border-color: var(--dark-border-color);
+}
+
 .dark-mode .toolbar {
   background-color: var(--dark-secondary-bg);
+  /* border-color: var(--dark-border-color); */
   border-bottom-color: var(--dark-border-color);
 }
 
@@ -1367,6 +1443,7 @@ input[type="text"] {
   background-color: var(--dark-primary-bg);
   border-color: var(--dark-border-color);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  /* color: var(--dark-text-color); */
 }
 
 /* Dark mode styles */
@@ -1414,7 +1491,7 @@ input[type="text"] {
   background: linear-gradient(135deg, transparent 50%, var(--dark-border-color) 50%, var(--dark-border-color) 100%);
 }
 
-/* Specific rules for larger screens */
+/* Specific rules for larger screens
 @media (min-width: 1024px) {
   .dashboard-container,
   .dashboard-area {
@@ -1427,5 +1504,5 @@ input[type="text"] {
     flex-basis: 0;
     flex-grow: 1;
   }
-}
+} */
 </style>
