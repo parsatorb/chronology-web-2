@@ -112,7 +112,7 @@
         <!-- @blur="widget.isEditing = false" -->
         <div class="widget-content">
           <!-- Show input when editing or no chart data exists -->
-          <div v-if="widget.isEditing || (!widget.chartData && !widget.isLoading)" class="search-container">
+          <div v-if="widget.isEditing || (!widget.chartData && !widget.isLoading && !widget.isArticleWidget)" class="search-container">
             <input
               v-model="widget.query"
               :id="'search-input-' + widget.id"
@@ -185,7 +185,7 @@
           
           <!-- Show query text when not editing -->
           <div 
-            v-if="(widget.chartData || widget.isLoading) && !widget.isEditing" 
+            v-if="(widget.chartData || widget.isLoading) && !widget.isEditing && !widget.isArticleWidget" 
             class="query-display"
             @click="startEditing(index)"
           >
@@ -208,7 +208,27 @@
           
           <!-- Show chart if it exists and not loading -->
           <div v-if="widget.chartData && !widget.isLoading" class="chart-container">
-            <p-chart :chart-data="widget.chartData" :dark-mode="darkMode" />
+            <p-chart 
+            :chart-data="widget.chartData" 
+            :dark-mode="darkMode" 
+            @data-point-click="showArticlesWidget($event, widget)"
+            />
+          </div>
+
+          <div v-if="widget.isArticleWidget" class="articles-container">
+            <div class="article-header">
+              <h4>Articles for {{ widget.sourceDataPoint }} ({{ widget.sourceValue.toFixed(2) }})</h4>
+            </div>
+            <div class="article-list">
+              <div v-if="widget.articles && widget.articles.length > 0" class="article-items">
+                <div v-for="(article, i) in widget.articles" :key="i" class="article-item">
+                  {{ article }}
+                </div>
+              </div>
+              <div v-else class="no-articles">
+                No articles found for this data point.
+              </div>
+            </div>
           </div>
         </div>
         
@@ -314,7 +334,9 @@ export default {
     saveToLocalStorage() {
       try {
         const storageData = {
-          widgets: this.widgets.map(widget => ({
+          widgets: this.widgets.map(widget => {
+
+            const savedWidget = {
             id: widget.id,
             x: widget.x,
             y: widget.y,
@@ -329,7 +351,24 @@ export default {
             startDate: widget.startDate,
             endDate: widget.endDate,
             dayInterval: widget.dayInterval
-          })),
+            };
+
+            // Save chart data if available
+            if (widget.chartData) {
+              savedWidget.chartData = widget.chartData;
+            }
+            
+            // Save article widget specific properties
+            if (widget.isArticleWidget) {
+              savedWidget.isArticleWidget = true;
+              savedWidget.sourceDataPoint = widget.sourceDataPoint;
+              savedWidget.sourceValue = widget.sourceValue;
+              savedWidget.articles = widget.articles;
+              savedWidget.title = widget.title;
+            }
+
+            return savedWidget;
+          }),
           nextWidgetId: this.nextWidgetId,
           highestZIndex: this.highestZIndex
         };
@@ -396,6 +435,10 @@ export default {
         this.nextWidgetId = 1;
         this.highestZIndex = 1;
       }
+      // After loading, ensure article widgets are on top
+      this.$nextTick(() => {
+        this.ensureArticleWidgetsOnTop();
+      });
     },
     // Add a button to clear storage (for testing)
     clearStorage() {
@@ -416,6 +459,12 @@ export default {
       this.highestZIndex++;
       this.widgets[index].zIndex = this.highestZIndex;
       this.focusedWidgetId = this.widgets[index].id; // Set the focused widget
+      // If this is a search widget, ensure article widgets stay on top
+      if (!this.widgets[index].isArticleWidget) {
+        this.$nextTick(() => {
+          this.ensureArticleWidgetsOnTop();
+        });
+      }
     },
     
     startDrag(event, index) {
@@ -614,6 +663,21 @@ export default {
           
           const labels = [];
           const data = [];
+          const articles = []; // Array to store article titles for each data point
+          
+          // Sample article titles based on the search query
+          const articleTitles = [
+            `New research on ${widget.query} published`,
+            `Understanding ${widget.query}: A comprehensive guide`,
+            `${widget.query} - Historical perspective`,
+            `Trends in ${widget.query} analysis`,
+            `${widget.query}: Future predictions`,
+            `How ${widget.query} impacts modern science`,
+            `Critical analysis of ${widget.query}`,
+            `${widget.query} in context: A case study`,
+            `Revolutionary approach to ${widget.query}`,
+            `${widget.query} explained simply`
+          ];
           
           // Generate data for each date point
           let currentDate = new Date(startDate);
@@ -629,6 +693,18 @@ export default {
             value += (Math.random() - 0.5) * 0.1;
             value = Math.max(0, Math.min(1, value));
             data.push(value);
+
+            // Generate random number of articles (1-5) for this data point
+            const articleCount = Math.floor(Math.random() * 5) + 1;
+            const dataPointArticles = [];
+            
+            // Select random article titles from the list
+            for (let j = 0; j < articleCount; j++) {
+              const randomIndex = Math.floor(Math.random() * articleTitles.length);
+              dataPointArticles.push(articleTitles[randomIndex]);
+            }
+            
+            articles.push(dataPointArticles);
             
             // Add days based on interval
             currentDate.setDate(currentDate.getDate() + interval);
@@ -642,7 +718,8 @@ export default {
               data: data,
               backgroundColor: 'rgba(0, 0, 0, 0)',
               borderWidth: 1,
-            }]
+            }],
+            articles: articles // Add articles directly to chartData for serialization
           };
           
         } catch (error) {
@@ -655,12 +732,20 @@ export default {
               data: [0.5, 0.6, 0.4, 0.7, 0.5],
               backgroundColor: 'rgba(0, 0, 0, 0)',
               borderWidth: 1
-            }]
+            }],
+            articles: [
+              [`Article about ${widget.query} on Jan 1`],
+              [`Article about ${widget.query} on Jan 2`],
+              [`Article about ${widget.query} on Jan 3`],
+              [`Article about ${widget.query} on Jan 4`],
+              [`Article about ${widget.query} on Jan 5`]
+            ]
           };
         }
         
         // Turn off loading state
         widget.isLoading = false;
+        this.saveToLocalStorage(); // Save to localStorage once data is ready
       }, 1000);
     },
 
@@ -748,7 +833,7 @@ export default {
       // Basic flatpickr options with enhanced controls
       const today = new Date();
       const endDate = widget.endDate ? new Date(widget.endDate) : today;
-      const startDate = widget.startDate ? new Date(widget.startDate) : null;
+      // const startDate = widget.startDate ? new Date(widget.startDate) : null;
             
       // Basic flatpickr options with enhanced controls
       const options = {
@@ -831,6 +916,107 @@ export default {
         input._flatpickr.open();
       }
     },
+  // Add a method to ensure article widgets stay on top
+  ensureArticleWidgetsOnTop() {
+    // First, separate widgets by type
+    const articleWidgets = this.widgets.filter(w => w.isArticleWidget);
+    const searchWidgets = this.widgets.filter(w => !w.isArticleWidget);
+    
+    // Get highest z-index among search widgets
+    if (searchWidgets.length === 0 || articleWidgets.length === 0) {
+      return; // Nothing to do if we only have one type
+    }
+    
+    const highestSearchZIndex = Math.max(...searchWidgets.map(w => w.zIndex));
+    
+    // Check if any article widget has lower z-index than highest search widget
+    const needsUpdate = articleWidgets.some(w => w.zIndex <= highestSearchZIndex);
+    
+    if (needsUpdate) {
+      // Start assigning z-indices above the highest search widget
+      let nextZIndex = highestSearchZIndex + 1;
+      
+      // Update article widgets with ascending z-indices
+      articleWidgets.forEach(widget => {
+        widget.zIndex = nextZIndex++;
+      });
+      
+      // Update our highest z-index tracker
+      this.highestZIndex = nextZIndex;
+      
+      // Save changes
+      this.saveToLocalStorage();
+    }
+  },
+  // Add this new method to create an articles widget
+  showArticlesWidget(data, sourceWidget) {  
+    // Get viewport dimensions for constraint checking
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    
+    // Calculate position for new widget (offset from source widget)
+    // const newX = sourceWidget.x;
+    // const newY = sourceWidget.y + 50;
+    // Calculate position - directly below and slightly to the right of the data point
+    const offsetX = 5; // Offset to the right
+    const offsetY = 5; // Offset downward
+    // Get dashboard container position
+    const dashboardContainer = document.querySelector('.dashboard-area');
+    const containerRect = dashboardContainer.getBoundingClientRect();
+    
+    // Calculate new position, adjusting for the dashboard container's offset
+    let newX = data.x - containerRect.left + offsetX;
+    let newY = data.y - containerRect.top + offsetY;
+    
+    // Create the new widget with default dimensions
+    const widgetWidth = 300;
+    const widgetHeight = 250;
+
+    // Ensure the widget stays within viewport bounds
+    // Right edge constraint
+    if (newX + widgetWidth > viewportWidth) {
+      newX = viewportWidth - widgetWidth - 10;
+    }
+    
+    // Bottom edge constraint
+    if (newY + widgetHeight > viewportHeight) {
+      newY = viewportHeight - widgetHeight - 10;
+    }
+
+    // Create a title combining query and data point
+    const title = `${sourceWidget.query}: ${data.dataPoint} (${data.value.toFixed(2)})`;
+    
+    // Find the highest z-index among all widgets and add a large value to ensure it's on top
+    // Use a base z-index that's higher than regular widgets
+    const articleBaseZIndex = 10000; // Base z-index for article widgets
+    const highestExistingZIndex = Math.max(...this.widgets.map(w => w.zIndex));
+    const newZIndex = Math.max(highestExistingZIndex + 100, articleBaseZIndex);
+    
+    // Create the new widget
+    const articlesWidget = {
+      id: this.nextWidgetId++,
+      x: newX,
+      y: newY,
+      width: widgetWidth,
+      height: widgetHeight,
+      // zIndex: this.highestZIndex++,
+      zIndex: newZIndex,
+      query: sourceWidget.query,
+      isEditing: false,
+      isLoading: false,
+      isArticleWidget: true, // Flag to identify this as an article widget
+      sourceDataPoint: data.dataPoint,
+      sourceValue: data.value,
+      articles: data.articles,
+      title: title
+    };
+    
+    // Add the widget to the array
+    this.widgets.push(articlesWidget);
+    
+    // Focus this widget
+    this.focusedWidgetId = articlesWidget.id;
+  }
   }
 };
 </script>
@@ -1406,6 +1592,59 @@ input[type="number"] {
   background: linear-gradient(135deg, transparent 50%, var(--border-color) 50%, var(--border-color) 100%);
 }
 
+/* Article widget styles */
+.articles-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* position: absolute; */
+}
+
+.article-header {
+  padding: calc(var(--base-unit)) calc(2 * var(--base-unit));
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: calc(2 * var(--base-unit));
+}
+
+.article-header h4 {
+  margin: 0;
+  font-size: calc(0.85 * var(--base-font-size));
+  font-weight: normal;
+}
+
+.article-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 calc(2 * var(--base-unit));
+}
+
+.article-item {
+  padding: calc(2 * var(--base-unit));
+  margin-bottom: calc(2 * var(--base-unit));
+  border: 1px solid var(--border-color);
+  font-size: calc(0.8 * var(--base-font-size));
+  cursor: pointer;
+  transition: background-color 0.1s;
+  overflow-wrap: break-word; 
+}
+
+.article-item:hover {
+  background-color: var(--secondary-bg);
+}
+
+.dark-mode .article-item:hover {
+  background-color: var(--dark-secondary-bg);
+}
+
+.no-articles {
+  text-align: center;
+  padding: calc(4 * var(--base-unit));
+  color: var(--accent-color);
+  font-style: italic;
+}
+
 /* Dark mode styles */
 
 .dark-mode {
@@ -1521,6 +1760,7 @@ input[type="number"] {
 .dark-mode .resize-handle {
   background: linear-gradient(135deg, transparent 50%, var(--dark-grid-color) 50%, var(--dark-grid-color) 100%);
 }
+
 .dark-mode .widget-focused .resize-handle {
   background: linear-gradient(135deg, transparent 50%, var(--dark-accent-color) 50%, var(--dark-accent-color) 100%);
 }
