@@ -84,6 +84,9 @@ export default {
   },
   methods: {
     getChartOptions() {
+
+      const computedStyle = getComputedStyle(document.documentElement);
+      const baseFontSize = parseFloat(computedStyle.getPropertyValue('--base-font-size'));
       try {
         return {
           responsive: true,
@@ -110,7 +113,7 @@ export default {
                 color: this.chartColors.text,
                 font: {
                   family: this.fontFamily,
-                  size: 10
+                  size: Math.round(.75 * baseFontSize * 16)
                 }
               }
             },
@@ -123,7 +126,7 @@ export default {
                 color: this.chartColors.text,
                 font: {
                   family: this.fontFamily,
-                  size: 10
+                  size: Math.round(.75 * baseFontSize * 16)
                 },
               }
             }
@@ -141,11 +144,11 @@ export default {
               cornerRadius: 0,
               titleFont: {
                 family: this.fontFamily,
-                size: 10
+                size: Math.round(.75 * baseFontSize * 16)
               },
               bodyFont: {
                 family: this.fontFamily,
-                size: 10
+                size: Math.round(.75 * baseFontSize * 16)
               },
             }
           }
@@ -228,13 +231,6 @@ export default {
         this.createChart();
       });
     },
-
-    // applyColorsToDatasets(datasets) {
-    //   for (const dataset of datasets) {
-    //     dataset.borderColor = this.chartColors.line;
-    //     dataset.pointBackgroundColor = this.chartColors.line;
-    //   }
-    // }
   }
 };
 </script>

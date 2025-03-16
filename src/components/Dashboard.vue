@@ -92,6 +92,10 @@
           height: widget.height + 'px',
           zIndex: widget.zIndex
         }"
+        :class="[
+          'window-widget', 
+          { 'widget-focused': widget.id === focusedWidgetId }
+        ]"
         class="window-widget"
         @mousedown="bringToFront(index)"
       >
@@ -111,6 +115,7 @@
           <div v-if="widget.isEditing || (!widget.chartData && !widget.isLoading)" class="search-container">
             <input
               v-model="widget.query"
+              :id="'search-input-' + widget.id"
               type="text"
               placeholder="Enter search query"
               class="search-input"
@@ -237,6 +242,7 @@ export default {
       isDragging: false,
       isResizing: false,
       activeWidget: null,
+      focusedWidgetId: null, // Track which widget is focused
       dragOffset: { x: 0, y: 0 },
       resizeInitial: { width: 0, height: 0, x: 0, y: 0 },
       nextWidgetId: 1,
@@ -409,6 +415,7 @@ export default {
     bringToFront(index) {
       this.highestZIndex++;
       this.widgets[index].zIndex = this.highestZIndex;
+      this.focusedWidgetId = this.widgets[index].id; // Set the focused widget
     },
     
     startDrag(event, index) {
@@ -416,6 +423,7 @@ export default {
       
       this.isDragging = true;
       this.activeWidget = index;
+      this.focusedWidgetId = this.widgets[index].id; // Set the focused widget
       const widget = this.widgets[index];
       
       this.dragOffset = {
@@ -430,6 +438,7 @@ export default {
     startResize(event, index) {
       this.isResizing = true;
       this.activeWidget = index;
+      this.focusedWidgetId = this.widgets[index].id; // Set the focused widget
       const widget = this.widgets[index];
       
       this.resizeInitial = {
@@ -488,20 +497,6 @@ export default {
         this.widgets[this.activeWidget].width = Math.max(200, this.resizeInitial.width + dx);
         this.widgets[this.activeWidget].height = Math.max(150, this.resizeInitial.height + dy);
       }
-      // if (this.activeWidget === null) return;
-      
-      // if (this.isDragging) {
-      //   this.widgets[this.activeWidget].x = event.clientX - this.dragOffset.x;
-      //   this.widgets[this.activeWidget].y = event.clientY - this.dragOffset.y;
-      // }
-      
-      // if (this.isResizing) {
-      //   const dx = event.clientX - this.resizeInitial.x;
-      //   const dy = event.clientY - this.resizeInitial.y;
-        
-      //   this.widgets[this.activeWidget].width = Math.max(200, this.resizeInitial.width + dx);
-      //   this.widgets[this.activeWidget].height = Math.max(150, this.resizeInitial.height + dy);
-      // }
     },
     
     onMouseUp() {
@@ -520,6 +515,10 @@ export default {
         x: newX > this.maxPositionX ? this.startingPosition : newX,
         y: newY > this.maxPositionY ? this.startingPosition : newY
       };
+      // Get computed widget dimensions based on CSS variables
+      const computedStyle = getComputedStyle(document.documentElement);
+      const baseUnit = parseFloat(computedStyle.getPropertyValue('--base-unit'));
+      console.log('base', baseUnit);
       
       // Format today's date and a month from now for defaults
       const today = new Date();
@@ -537,8 +536,8 @@ export default {
         id: this.nextWidgetId++,
         x: newX,
         y: newY,
-        width: 300,
-        height: 300,
+        width: Math.round(75 * baseUnit * 16), // Make width relative to base unit
+        height: Math.round(75 * baseUnit * 16), // Make height relative to base unit
         zIndex: this.highestZIndex++,
         query: '',
         chartData: null,
@@ -565,19 +564,28 @@ export default {
         }
       });
     },
-    
-    // Add a method to start editing
+ 
+    // Improved startEditing method with reliable input focusing
     startEditing(index) {
-      this.widgets[index].isEditing = true;
+      const widget = this.widgets[index];
+      widget.isEditing = true;
+      this.activeWidget = index;
+      this.focusedWidgetId = widget.id; // Set the focused widget
+      
       // Focus the input after Vue updates the DOM
       this.$nextTick(() => {
-        const inputs = document.querySelectorAll('.search-input');
-        if (inputs[index]) {
-          inputs[index].focus();
+        // Use the specific widget ID to find the exact input
+        const inputId = `search-input-${widget.id}`;
+        const input = document.getElementById(inputId);
+        
+        if (input) {
+          input.focus();
+          input.select(); // Select all text in the input field
+        } else {
+          console.warn(`Could not find input element with ID: ${inputId}`);
         }
       });
     },
-    
     // Add a method to show settings and initialize date pickers
     showWidgetSettings(widget) {
       widget.showSettings = true;
@@ -774,12 +782,8 @@ export default {
         prevArrow: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><line x1="8" y1="2" x2="4" y2="6" stroke="currentColor" stroke-width="1"></line><line x1="4" y1="6" x2="8" y2="10" stroke="currentColor" stroke-width="1"></line></svg>',
         nextArrow: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><line x1="4" y1="2" x2="8" y2="6" stroke="currentColor" stroke-width="1"></line><line x1="8" y1="6" x2="4" y2="10" stroke="currentColor" stroke-width="1"></line></svg>',
         
-        // // Custom arrow SVGs
-        // prevArrow: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2"/></svg>',
-        // nextArrow: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2"/></svg>',
-        
         onChange: (selectedDates, dateStr, instance) => {
-      if (type === 'start') {
+          if (type === 'start') {
             widget.startDate = dateStr;
             
             // Update end date picker max constraint if it's open
@@ -844,6 +848,7 @@ export default {
   --accent-hover: #333333;
   --grid-color: #cccccc;
   --line-color: #000000;
+  /* --focus-color: #000000; */
   
   /* Dark mode colors */
   --dark-primary-bg: #121212;
@@ -859,6 +864,35 @@ export default {
   /* 80s Video Game Font */
   --retro-font: 'Pixelify Sans','Press Start 2P', 'VT323',   monospace;
   --mono-font: 'JetBrains Mono', 'Fira Code', 'IBM Plex Mono', 'Source Code Pro', 'Roboto Mono', monospace;
+
+  /* Responsive base sizes - adjust these to scale your entire UI */
+  --base-font-size: 1rem;
+  --base-unit: 0.25rem;
+  --widget-min-width: 15rem;
+  --widget-min-height: 10rem;
+}
+
+/* Responsive font size scaling based on viewport width */
+@media (min-width: 2560px) {
+  :root {
+    --base-font-size: 1.2rem; /* Larger text on 4K screens */
+    --base-unit: 0.3rem;
+  }
+}
+
+@media (max-width: 1440px) {
+  :root {
+    --base-font-size: 0.9rem; /* Smaller text on smaller screens */
+    --base-unit: 0.225rem;
+  }
+}
+
+html {
+  font-size: 16px; /* Base reference for rem units */
+}
+
+body {
+  font-size: var(--base-font-size);
 }
 </style>
 <style scoped>
@@ -872,7 +906,7 @@ export default {
   margin: 0;
   overflow: hidden;
   /* padding: 4px; */
-  padding-bottom: 8px;
+  padding-bottom: calc(2 * var(--base-unit));
   width: 100vw;
   height: 100vh;
   background-color: var(--container-bg);
@@ -884,13 +918,10 @@ export default {
   flex-direction: column;
   width: 100%;
   height: 100%;
-  /* height: calc(100vh - 12px); */
   overflow: hidden;
   background-color: var(--primary-bg);
   color: var(--text-color);
-  /* font-family: var(--retro-font); */
   font-family: var(--mono-font);
-  /* padding: 6px; */
   border: 1px solid var(--border-color);
 }
 
@@ -899,17 +930,16 @@ export default {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: calc(100% - 30px); /* Reserve space for the close button */
-  margin-right: 5px; /* Add a small gap between title and close button */
+  max-width: calc(100% - 2.5rem); /* Reserve space for the close button */
+  margin-right: calc(1.25 * var(--base-unit));
   flex: 1; /* Take available space */
-  font-size: 12px; /* Ensure consistent font size */
 }
 
 .widget-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px;
+  padding: 0 calc(2 * var(--base-unit));
   /* other existing styles... */
 }
 
@@ -923,16 +953,14 @@ input[type="text"] {
 
 /* Toolbar */
 .toolbar {
-  padding: 4px 8px;
+  padding: calc(var(--base-unit)) calc(2 * var(--base-unit));
   background-color: var(--primary-bg); /* Match the main background */
   border-bottom: 1px solid var(--border-color);
   z-index: 1000;
   width: 100%;
   display: flex;
   align-items: center;
-  height: 40px;
-  /* border: 1px solid var(--border-color); */
-  /* border-bottom: 0px; */
+  height: calc(12 * var(--base-unit));
 }
 
 /* Add button group styling */
@@ -955,8 +983,8 @@ input[type="text"] {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 20px; /* Reduced from 36px */
-  height: 20px; /* Reduced from 36px */
+  width: calc(7 * var(--base-unit));
+  height: calc(7 * var(--base-unit));
   background-color: var(--primary-bg);
   color: var(--text-color);
   border: 1px solid var(--border-color);
@@ -988,13 +1016,12 @@ input[type="text"] {
   cursor: pointer;
   opacity: 0.5;
   transition: opacity 0.2s, transform 0.2s;
-  width: 16px; /* Smaller icon size */
-  height: 16px; /* Smaller icon size */
+  width: calc(6 * var(--base-unit));
+  height: calc(6 * var(--base-unit));
 }
 
 .toggle-icon:hover {
   opacity: 0.8;
-  /* transform: scale(1.1); */
 }
 
 .toggle-icon.active {
@@ -1005,10 +1032,8 @@ input[type="text"] {
 .square-switch {
   position: relative;
   display: inline-block;
-  /* width: 36px;
-  height: 20px; */
-  width: 28px; /* Reduced from 36px */
-  height: 16px; /* Reduced from 20px */
+  width: calc(8 * var(--base-unit));
+  height: calc(5 * var(--base-unit));
 }
 
 .square-switch input {
@@ -1039,10 +1064,12 @@ input[type="text"] {
 .square-slider:before {
   position: absolute;
   content: "";
-  height: 10px; /* Reduced from 14px */
-  width: 10px; /* Reduced from 14px */
-  left: 2px;
-  bottom: 2px;
+  width: calc(3 * var(--base-unit));
+  height: calc(3 * var(--base-unit));
+  /* height: 10px; /* Reduced from 14px */
+  /* width: 10px; Reduced from 14px */
+  left: calc(0.75 * var(--base-unit));
+  bottom: calc(0.75 * var(--base-unit));
   background-color: #000000; /* Black slider handle for better contrast */
   border-radius: 0;
   transition: none;
@@ -1053,7 +1080,7 @@ input:checked + .square-slider {
 }
 
 input:checked + .square-slider:before {
-  transform: translateX(12px);
+  transform: translateX(calc(3 * var(--base-unit)));
   background-color: #ffffff; /* White slider handle when checked */
 }
 
@@ -1070,37 +1097,41 @@ input:checked + .square-slider:before {
   min-height: 170px;
 }
 
+.widget-focused .widget-header{
+  background-color: #000000; /* Black background */
+
+}
+
 /* Widget header - higher contrast */
 .widget-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 4px 8px;
-  background-color: #000000; /* Black background */
+  background-color: var(--accent-color); /* Black background */
   color: #ffffff; /* White text */
   border-bottom: 1px solid var(--border-color);
   cursor: move;
   user-select: none;
-  height: 28px;
+  height: calc(8 * var(--base-unit));
 }
 
 .widget-header h3 {
   margin: 0;
-  /* font-size: 14px; */
   font-weight: normal;
   color: #ffffff; /* Ensure text is white */
-  font-size: 12px; /* Smaller for Press Start 2P */
+  font-size: calc(var(--base-font-size));
   letter-spacing: -0.5px; /* Tighten spacing if needed */
 }
 
 .widget-content {
   position: relative;
   flex: 1;
-  padding: 8px 8px 12px 8px;
+  padding: calc(2 * var(--base-unit)) calc(2 * var(--base-unit)) calc(3 * var(--base-unit));
+  /* padding: 8px 8px 12px 8px; */
   overflow: auto;
   display: flex;
   flex-direction: column;
-  /* height: calc(100% - 30px); Account for header height */
 }
 
 /* Search container and input styling */
@@ -1108,7 +1139,8 @@ input:checked + .square-slider:before {
   position: relative;
   display: flex;
   width: 100%;
-  min-height: 24px;
+  /* min-height: 24px;*/
+  min-height: calc(6 * var(--base-unit));
   margin-bottom: 0px;
   flex-shrink: 0; /* Prevent shrinking */
 }
@@ -1121,8 +1153,8 @@ input:checked + .square-slider:before {
   background-color: var(--primary-bg);
   border: 1px solid var(--border-color);
   z-index: 10;
-  padding: 4px;
-  font-size: 12px;
+  padding: calc(var(--base-unit));
+  font-size: calc(var(--base-font-size));
   border-top: 0px;
 }
 
@@ -1131,24 +1163,22 @@ input:checked + .square-slider:before {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 4px;
-  margin-bottom: 4px;
-  gap: 8px; /* Add consistent spacing between label and input */
-  /* color: var(--text-color); */
+  margin-top: calc(var(--base-unit));
+  margin-bottom: calc(var(--base-unit));
+  gap: calc(2 * var(--base-unit));
+  font-size: calc(0.75 * var(--base-font-size));
 }
 
 /* Date input base styles */
 .date-input {
-  width: 84px;
-  height: 22px;
+  width: calc(21 * var(--base-unit));
+  height: calc(5.5 * var(--base-unit));
   border: 1px solid var(--border-color);
   background-color: var(--primary-bg);
   color: var(--text-color);
   font-family: var(--mono-font);
-  font-size: 12px;
-  padding: 0 4px;
-  /* Remove the focus highlight ring */
-  outline: none;
+  font-size: calc(0.75 * var(--base-font-size));
+  padding: 0 calc(var(--base-unit));
 }
 
 .date-input.invalid-date {
@@ -1163,15 +1193,14 @@ input:checked + .square-slider:before {
 
 /* Number input matching date input style */
 .number-input {
-  width: 60px;
-  height: 22px;
+  width: calc(15 * var(--base-unit));
+  height: calc(5.5 * var(--base-unit));
   border: 1px solid var(--border-color);
   background-color: var(--primary-bg);
   color: var(--text-color);
   font-family: var(--mono-font);
-  font-size: 12px;
-  padding: 0 4px;
-  outline: none;
+  font-size: calc(0.75 * var(--base-font-size));
+  padding: 0 calc(var(--base-unit));
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
@@ -1196,17 +1225,16 @@ input:checked + .square-slider:before {
 
 .search-input {
   width: 100%;
-  padding: 4px 24px 4px 4px !important; /* Extra padding on right for button */
+  /* padding: 4px 24px 4px 4px !important; Extra padding on right for button */
+  padding: calc(var(--base-unit)) calc(6 * var(--base-unit)) calc(var(--base-unit)) calc(var(--base-unit)) !important;
   border: 1px solid var(--border-color);
   border-radius: 0;
   background-color: var(--primary-bg);
   color: var(--text-color);
   font-family: var(--mono-font);
   resize: none; /* Prevent manual resizing */
-  font-size: 12px;
+  font-size: calc(var(--base-font-size));
   box-sizing: border-box; /* Ensure padding is included in width */
-  /* Remove the focus highlight ring */
-  outline: none;
 }
 
 /* Enter button inside input */
@@ -1216,7 +1244,8 @@ input:checked + .square-slider:before {
   top: 0;
   height: 100%;
   /* height: 24px; Fixed height for button */
-  width: 24px;
+  /* width: 24px; */
+  width: calc(6 * var(--base-unit));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1230,10 +1259,10 @@ input:checked + .square-slider:before {
 
 /* Loading animation - centered in chart area */
 .loading-container {
-  margin-top: 4px;
+  margin-top: calc(var(--base-unit));
   width: 100%;
   flex: 1; /* Take up remaining space */
-  min-height: 100px; /* Minimum height */
+  min-height: calc(25 * var(--base-unit));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1246,9 +1275,9 @@ input:checked + .square-slider:before {
 }
 
 .loading-dot {
-  width: 8px;
-  height: 8px;
-  margin: 0 4px;
+  width: calc(2 * var(--base-unit));
+  height: calc(2 * var(--base-unit));
+  margin: 0 calc(var(--base-unit));
   background-color: var(--text-color);
   border-radius: 0; /* Square dots for wireframe style */
   opacity: 0.7;
@@ -1277,34 +1306,24 @@ input:checked + .square-slider:before {
   background: none;
   /* border: 1px solid #ffffff; White border against dark background */
   color: #ffffff; /* White text */
-  width: 20px;
-  height: 20px;
-  line-height: 16px;
+  width: calc(5 * var(--base-unit));
+  height: calc(5 * var(--base-unit));
+  line-height: calc(4 * var(--base-unit));
   text-align: center;
-  font-size: 20px;
+  font-size: calc(1.5 * var(--base-font-size));
   cursor: pointer;
   padding: 0;
 }
 
-/* .close-btn:hover {
-  background-color: #ffffff;
-  color: #000000;
-} */
-
 /* Submit button */
 .submit-btn {
-  margin-top: 4px;
-  padding: 4px 8px;
+  margin-top: calc(var(--base-unit));
+  padding: calc(var(--base-unit)) calc(2 * var(--base-unit));
   background-color: var(--primary-bg);
   color: var(--text-color);
   border: 1px solid var(--border-color);
   border-radius: 0;
   cursor: pointer;
-}
-
-.submit-btn,
-.add-button {
-  font-size: 11px;
 }
 
 .submit-btn:hover {
@@ -1319,19 +1338,22 @@ input[type="text"] {
   border-radius: 0;
   background-color: var(--primary-bg);
   color: var(--text-color);
-  font-size: 12px;
+  outline: none;
+}
+
+input[type="number"] {
+  border-radius: 0;
 }
 
 /* Query display when not editing */
 .query-display {
   display: flex;
   align-items: center;
-  padding: 4px 6px;
-  /* margin-bottom: 2px; */
+  padding: calc(var(--base-unit)) calc(1.5 * var(--base-unit));
   border: 1px solid transparent;
   cursor: pointer;
   font-family: var(--mono-font);
-  font-size: 12px;
+  font-size: calc(var(--base-font-size));
 }
 
 .query-display:hover {
@@ -1360,11 +1382,10 @@ input[type="text"] {
 
 /* Chart container */
 .chart-container {
-  /* height: calc(100% - 40px); Match the loading container height */
-  margin-top: 2px;
+  margin-top: calc(0.5 * var(--base-unit));
   width: 100%;
   flex: 1; /* Take up remaining space */
-  min-height: 100px; /* Minimum height */
+  min-height: calc(25 * var(--base-unit));
   position: relative;
 }
 
@@ -1373,8 +1394,8 @@ input[type="text"] {
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 12px;
-  height: 12px;
+  width: calc(3 * var(--base-unit));
+  height: calc(3 * var(--base-unit));
   cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, var(--border-color) 50%, var(--border-color) 100%);
   border-radius: 0;
@@ -1411,8 +1432,13 @@ input[type="text"] {
 }
 
 .dark-mode .widget-header {
-  background-color: var(--dark-secondary-bg);
+  /* background-color: var(--dark-secondary-bg); */
+  background-color: var(--dark-accent-color);
   border-color: var(--dark-border-color);
+}
+
+.dark-mode .widget-focused .widget-header {
+  background-color: var(--dark-secondary-bg);
 }
 
 .dark-mode .add-button,
@@ -1442,8 +1468,6 @@ input[type="text"] {
 .dark-mode .search-settings {
   background-color: var(--dark-primary-bg);
   border-color: var(--dark-border-color);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  /* color: var(--dark-text-color); */
 }
 
 /* Dark mode styles */
@@ -1490,19 +1514,4 @@ input[type="text"] {
 .dark-mode .resize-handle {
   background: linear-gradient(135deg, transparent 50%, var(--dark-border-color) 50%, var(--dark-border-color) 100%);
 }
-
-/* Specific rules for larger screens
-@media (min-width: 1024px) {
-  .dashboard-container,
-  .dashboard-area {
-    width: 100%;
-    min-width: 100%;
-    max-width: 100% !important;
-  }
-  
-  .dashboard-area {
-    flex-basis: 0;
-    flex-grow: 1;
-  }
-} */
 </style>
