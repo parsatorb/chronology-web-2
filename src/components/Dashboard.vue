@@ -42,7 +42,7 @@
           viewBox="0 0 24 24" 
           fill="none" 
           stroke="currentColor" 
-          stroke-width="2" 
+          stroke-width="1.5" 
           stroke-linecap="square" 
           stroke-linejoin="miter"
         >
@@ -71,7 +71,7 @@
           viewBox="0 0 24 24" 
           fill="none" 
           stroke="currentColor" 
-          stroke-width="2" 
+          stroke-width="1.5"
           stroke-linecap="square" 
           stroke-linejoin="miter"
         >
