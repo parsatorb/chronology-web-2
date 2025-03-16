@@ -1397,8 +1397,13 @@ input[type="number"] {
   width: calc(3 * var(--base-unit));
   height: calc(3 * var(--base-unit));
   cursor: nwse-resize;
-  background: linear-gradient(135deg, transparent 50%, var(--border-color) 50%, var(--border-color) 100%);
+  /* background: var(--accent-color); */
+  background: linear-gradient(135deg, transparent 50%, var(--accent-color) 50%, var(--accent-color) 100%);
   border-radius: 0;
+}
+
+.widget-focused .resize-handle {
+  background: linear-gradient(135deg, transparent 50%, var(--border-color) 50%, var(--border-color) 100%);
 }
 
 /* Dark mode styles */
@@ -1433,12 +1438,14 @@ input[type="number"] {
 
 .dark-mode .widget-header {
   /* background-color: var(--dark-secondary-bg); */
-  background-color: var(--dark-accent-color);
+  /* background-color: var(--dark-accent-color); */
+  background-color: var(--dark-secondary-bg);
   border-color: var(--dark-border-color);
 }
 
 .dark-mode .widget-focused .widget-header {
-  background-color: var(--dark-secondary-bg);
+  background-color: var(--dark-accent-color);
+  /* background-color: var(--dark-secondary-bg); */
 }
 
 .dark-mode .add-button,
@@ -1512,6 +1519,9 @@ input[type="number"] {
 }
 
 .dark-mode .resize-handle {
-  background: linear-gradient(135deg, transparent 50%, var(--dark-border-color) 50%, var(--dark-border-color) 100%);
+  background: linear-gradient(135deg, transparent 50%, var(--dark-grid-color) 50%, var(--dark-grid-color) 100%);
+}
+.dark-mode .widget-focused .resize-handle {
+  background: linear-gradient(135deg, transparent 50%, var(--dark-accent-color) 50%, var(--dark-accent-color) 100%);
 }
 </style>
