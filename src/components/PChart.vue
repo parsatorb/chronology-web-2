@@ -179,6 +179,19 @@ export default {
             mode: 'nearest',
             intersect: true
           },
+          // Add this onHover function to change cursor style
+          onHover: (event, elements) => {
+            const canvas = this.$refs.canvas;
+            if (!canvas) return;
+            
+            if (elements && elements.length > 0) {
+              // Change cursor to pointer when hovering over elements
+              canvas.style.cursor = 'pointer';
+            } else {
+              // Reset cursor to default when not hovering over elements
+              canvas.style.cursor = 'default';
+            }
+          },
           scales: {
             x: {
               grid: {
@@ -220,6 +233,7 @@ export default {
             },
 
            tooltip: {
+             enabled: false,
              backgroundColor: this.chartColors.background,
              titleColor: this.chartColors.text,
              bodyColor: this.chartColors.text,

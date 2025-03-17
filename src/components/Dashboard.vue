@@ -94,7 +94,10 @@
         }"
         :class="[
           'window-widget', 
-          { 'widget-focused': widget.id === focusedWidgetId }
+          { 'widget-focused': widget.id === focusedWidgetId,
+            'article-widget': isArticleWidget(widget),
+            'non-draggable': isArticleWidget(widget)
+          }
         ]"
         class="window-widget"
         @mousedown="bringToFront(index)"
@@ -102,9 +105,16 @@
         <div 
           class="widget-header" 
           @mousedown="startDrag($event, index)"
+          :class="{'no-drag': isArticleWidget(widget)}"
         >
           <h3 class="widget-title">
+            <template v-if="isArticleWidget(widget)">
+            {{ widget.sourceDataPoint }} ({{ widget.sourceValue.toFixed(2) }})
+          </template>
+          <template v-else>
             {{ widget.query ? widget.query : 'Chart ' + widget.id }}
+          </template>
+            <!-- {{ widget.query ? widget.query : 'Chart ' + widget.id }} -->
           </h3>
           <button @click="removeWidget(index)" class="close-btn">×</button>
         </div>
@@ -112,7 +122,7 @@
         <!-- @blur="widget.isEditing = false" -->
         <div class="widget-content">
           <!-- Show input when editing or no chart data exists -->
-          <div v-if="widget.isEditing || (!widget.chartData && !widget.isLoading && !widget.isArticleWidget)" class="search-container">
+          <div v-if="isChartWidgetEditing(widget)" class="search-container">
             <input
               v-model="widget.query"
               :id="'search-input-' + widget.id"
@@ -185,7 +195,7 @@
           
           <!-- Show query text when not editing -->
           <div 
-            v-if="(widget.chartData || widget.isLoading) && !widget.isEditing && !widget.isArticleWidget" 
+            v-if="isChartWidgetNotEditing(widget)"
             class="query-display"
             @click="startEditing(index)"
           >
@@ -207,7 +217,7 @@
           </div>
           
           <!-- Show chart if it exists and not loading -->
-          <div v-if="widget.chartData && !widget.isLoading" class="chart-container">
+          <div v-if="isChartWidgetWithData(widget)" class="chart-container">
             <p-chart 
             :chart-data="widget.chartData" 
             :dark-mode="darkMode" 
@@ -215,10 +225,7 @@
             />
           </div>
 
-          <div v-if="widget.isArticleWidget" class="articles-container">
-            <div class="article-header">
-              <h4>Articles for {{ widget.sourceDataPoint }} ({{ widget.sourceValue.toFixed(2) }})</h4>
-            </div>
+          <!-- <div v-if="isArticleWidget(widget)" class="articles-container">
             <div class="article-list">
               <div v-if="widget.articles && widget.articles.length > 0" class="article-items">
                 <div v-for="(article, i) in widget.articles" :key="i" class="article-item">
@@ -229,7 +236,44 @@
                 No articles found for this data point.
               </div>
             </div>
+          </div> -->
+
+          <div v-if="isArticleWidget(widget)" class="articles-container">
+          <div class="article-list">
+            <div v-if="widget.articles && widget.articles.length > 0" class="article-items">
+              <div v-for="(article, i) in widget.articles" :key="i" class="article-item">
+                <div class="article-date">{{ article.publishDate }}</div>
+                <div class="article-title">{{ article.title }}</div>
+                <!-- <div class="article-actions">
+                  <button class="article-details-btn" @click="toggleArticleDetails(article, i)">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="8" x2="12" y2="16"></line>
+                      <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                  </button>
+                </div> -->
+                <!-- <div v-if="article.showDetails" class="article-details">
+                  <div class="article-detail-row">
+                    <span class="detail-label">News ID:</span> 
+                    <span class="detail-value">{{ article.newsId }}</span>
+                  </div>
+                  <div class="article-detail-row">
+                    <span class="detail-label">Summary:</span>
+                    <p class="article-summary">{{ article.summary }}</p>
+                  </div>
+                  <div class="article-detail-row">
+                    <a :href="article.url" target="_blank" class="article-link">Read Full Article</a>
+                  </div>
+                </div> -->
+              </div>
+            </div>
+            <div v-else class="no-articles">
+              No articles found for this data point.
+            </div>
           </div>
+        </div>
+
         </div>
         
         <!-- Resize handle -->
@@ -247,7 +291,12 @@
 <script>
 import PChart from './PChart.vue';
 import flatpickr from "flatpickr";
-import "../assets/flatpickr.css"; // Custom theme
+import "../assets/flatpickr.css";
+import { Widget } from '../models/Widget';
+import { ChartWidget } from '../models/ChartWidget';
+import { ArticleWidget } from '../models/ArticleWidget';
+import { WidgetFactory } from '../models/WidgetFactory';
+import { Chart } from 'chart.js';
 
 export default {
   // Register with correct capitalization and name
@@ -329,53 +378,84 @@ export default {
         }
       });
     },
-  
-    // New methods for persistence
+
+    // Helper methods for safe type checking during transition
+    isChartWidgetNotEditing(widget) {
+      try {
+        return (widget instanceof ChartWidget && !widget.isEditing);
+      } catch (e) {
+        // Fallback to property-based check if instanceof fails
+        return !widget.sourceDataPoint && !widget.isEditing;
+      }
+    },
+
+    // Helper methods for safe type checking during transition
+    isChartWidgetEditing(widget) {
+      try {
+        return (widget instanceof ChartWidget && widget.isEditing);
+      } catch (e) {
+        // Fallback to property-based check if instanceof fails
+        return !widget.sourceDataPoint && widget.isEditing;
+      }
+    },
+
+    isChartWidgetWithData(widget) {
+      try {
+        return widget instanceof ChartWidget && !widget.isEditing && widget.chartData && !widget.isLoading;
+      } catch (e) {
+        // Fallback to property-based check if instanceof fails
+        return !widget.sourceDataPoint && !widget.isEditing &&  widget.chartData && !widget.isLoading;
+      }
+    },
+    
+    isArticleWidget(widget) {
+      try {
+        return widget instanceof ArticleWidget;
+      } catch (e) {
+        // Fallback to property-based check if instanceof fails
+        return !!widget.sourceDataPoint || !!widget.articles;
+      }
+    },
+
+    // Add a method to convert legacy widgets to class instances
+    migrateWidgetsToClasses() {
+      this.widgets = this.widgets.map(widget => {
+        // Skip if already a class instance
+        if (widget instanceof Widget) return widget;
+        
+        // Convert to proper class based on properties
+        if (widget.sourceDataPoint || widget.isArticleWidget) {
+          return new ArticleWidget(
+            widget.id, widget.x, widget.y, widget.width, widget.height, widget.zIndex,
+            widget.query, widget.sourceDataPoint, widget.sourceValue, widget.articles
+          );
+        } else {
+          const chartWidget = new ChartWidget(
+            widget.id, widget.x, widget.y, widget.width, widget.height, widget.zIndex, widget.query
+          );
+          chartWidget.chartData = widget.chartData;
+          chartWidget.startDate = widget.startDate;
+          chartWidget.endDate = widget.endDate;
+          chartWidget.dayInterval = widget.dayInterval || 1;
+          chartWidget.isEditing = widget.isEditing;
+          chartWidget.isLoading = widget.isLoading;
+          chartWidget.showSettings = widget.showSettings;
+          return chartWidget;
+        }
+      });
+    },
+
+    // Update local storage methods
     saveToLocalStorage() {
       try {
         const storageData = {
-          widgets: this.widgets.map(widget => {
-
-            const savedWidget = {
-            id: widget.id,
-            x: widget.x,
-            y: widget.y,
-            width: widget.width,
-            height: widget.height,
-            zIndex: widget.zIndex,
-            query: widget.query,
-            chartData: widget.chartData,
-            isEditing: false, // Always save as not editing
-            isLoading: false,  // Always save as not loading
-            showSettings: false, // Always save with settings closed
-            startDate: widget.startDate,
-            endDate: widget.endDate,
-            dayInterval: widget.dayInterval
-            };
-
-            // Save chart data if available
-            if (widget.chartData) {
-              savedWidget.chartData = widget.chartData;
-            }
-            
-            // Save article widget specific properties
-            if (widget.isArticleWidget) {
-              savedWidget.isArticleWidget = true;
-              savedWidget.sourceDataPoint = widget.sourceDataPoint;
-              savedWidget.sourceValue = widget.sourceValue;
-              savedWidget.articles = widget.articles;
-              savedWidget.title = widget.title;
-            }
-
-            return savedWidget;
-          }),
+          widgets: this.widgets.map(widget => widget.toJSON()),
           nextWidgetId: this.nextWidgetId,
           highestZIndex: this.highestZIndex
         };
         
         localStorage.setItem('dashboardState', JSON.stringify(storageData));
         localStorage.setItem('dashboardDarkMode', this.darkMode);
-        console.log('Dashboard state saved to local storage');
       } catch (error) {
         console.error('Error saving dashboard state:', error);
       }
@@ -383,6 +463,7 @@ export default {
 
     loadFromLocalStorage() {
       try {
+        // Load dark mode as before
         // Load dark mode preference
         const savedDarkMode = localStorage.getItem('dashboardDarkMode');
         if (savedDarkMode !== null) {
@@ -395,11 +476,13 @@ export default {
         
         const parsedState = JSON.parse(savedState);
         
-        // Restore widgets
+        // Restore widgets using the factory
         if (parsedState.widgets && Array.isArray(parsedState.widgets)) {
-          this.widgets = parsedState.widgets;
+          this.widgets = parsedState.widgets.map(widgetData => 
+            WidgetFactory.fromJSON(widgetData)
+          );
         }
-        
+
         // Restore counters
         if (parsedState.nextWidgetId) {
           this.nextWidgetId = parsedState.nextWidgetId;
@@ -426,21 +509,22 @@ export default {
             y: Math.min(maxY + this.positionOffset, this.maxPositionY)
           };
         }
+        // After loading widgets, convert them to class instances
+        this.$nextTick(() => {
+          this.migrateWidgetsToClasses();
+        });
         
         console.log('Dashboard state loaded from local storage');
+        
+        // Rest of method remains the same
       } catch (error) {
         console.error('Error loading dashboard state:', error);
-        // If there's an error, start fresh
         this.widgets = [];
         this.nextWidgetId = 1;
         this.highestZIndex = 1;
       }
-      // After loading, ensure article widgets are on top
-      this.$nextTick(() => {
-        this.ensureArticleWidgetsOnTop();
-      });
     },
-    // Add a button to clear storage (for testing)
+
     clearStorage() {
       localStorage.removeItem('dashboardState');
       localStorage.removeItem('dashboardDarkMode');
@@ -452,6 +536,10 @@ export default {
     },
 
     removeWidget(index) {
+      if (this.widgets[index] instanceof ChartWidget) {
+        this.removeAssociatedArticleWidgets(this.widgets[index].id);
+        // this.removeAssociatedArticleWidgets(index);
+      }
       this.widgets.splice(index, 1);
     },
     
@@ -470,10 +558,14 @@ export default {
     startDrag(event, index) {
       if (this.isResizing) return;
       
+      const widget = this.widgets[index];
+      if (!widget.isDraggable) {
+        return;
+      }
+
       this.isDragging = true;
       this.activeWidget = index;
       this.focusedWidgetId = this.widgets[index].id; // Set the focused widget
-      const widget = this.widgets[index];
       
       this.dragOffset = {
         x: event.clientX - widget.x,
@@ -534,9 +626,24 @@ export default {
         const maxY = viewportHeight - headerHeight;
         const bottomConstrained = Math.min(maxY, constrainedY);
         
+        // Calculate actual movement after constraints
+        const actualDeltaX = rightConstrained - widget.x;
+        const actualDeltaY = bottomConstrained - widget.y;
+
         // Apply the constrained position
         this.widgets[this.activeWidget].x = rightConstrained;
         this.widgets[this.activeWidget].y = bottomConstrained;
+        
+        // Now move any article widgets that have this widget as their parent
+        if (actualDeltaX !== 0 || actualDeltaY !== 0) {
+          this.widgets.forEach(childWidget => {
+            if (this.isArticleWidget(childWidget) && childWidget.parentId === widget.id) {
+              // Move the child widget by the same amount
+              childWidget.x += actualDeltaX;
+              childWidget.y += actualDeltaY;
+            }
+          });
+        }
       }
       
       if (this.isResizing) {
@@ -553,9 +660,9 @@ export default {
       this.isResizing = false;
       this.activeWidget = null;
     },
-    
+
+// Update widget creation
     addWidget() {
-      // Calculate next position with offset
       const newX = this.lastPosition.x + this.positionOffset;
       const newY = this.lastPosition.y + this.positionOffset;
       
@@ -564,15 +671,14 @@ export default {
         x: newX > this.maxPositionX ? this.startingPosition : newX,
         y: newY > this.maxPositionY ? this.startingPosition : newY
       };
-      // Get computed widget dimensions based on CSS variables
+      
       const computedStyle = getComputedStyle(document.documentElement);
       const baseUnit = parseFloat(computedStyle.getPropertyValue('--base-unit'));
-      console.log('base', baseUnit);
       
-      // Format today's date and a month from now for defaults
+      // Format today's date and a week ago for defaults
       const today = new Date();
       const tenDaysAgo = new Date(today);
-      tenDaysAgo.setDate(today.getDate() - 10); // Changed to ten days ago.
+      tenDaysAgo.setDate(today.getDate() - 10);
       
       const formatDate = (date) => {
         const year = date.getFullYear();
@@ -581,30 +687,30 @@ export default {
         return `${year}-${month}-${day}`;
       };
 
-      const newWidget = {
-        id: this.nextWidgetId++,
-        x: newX,
-        y: newY,
-        width: Math.round(75 * baseUnit * 16), // Make width relative to base unit
-        height: Math.round(75 * baseUnit * 16), // Make height relative to base unit
-        zIndex: this.highestZIndex++,
-        query: '',
-        chartData: null,
-        isEditing: true,
-        isLoading: false,
-        showSettings: true, // Show settings on creation
-        startDate: formatDate(tenDaysAgo), // Changed to ten days ago
-        endDate: formatDate(today),        // Default to today
-        dayInterval: 1
-      };
-
+      // Create a new ChartWidget instead of a generic object
+      const widget = new ChartWidget(
+        this.nextWidgetId++,
+        newX,
+        newY,
+        Math.round(100 * baseUnit * 16),
+        Math.round(100 * baseUnit * 16),
+        this.highestZIndex++,
+        ''
+      );
+      
+      // Set additional properties
+      widget.isEditing = true;
+      widget.showSettings = true;
+      widget.startDate = formatDate(tenDaysAgo);
+      widget.endDate = formatDate(today);
+      
       this.lastPosition.x = newX;
       this.lastPosition.y = newY;
       
-      this.widgets.push(newWidget);
-      this.saveToLocalStorage(); // Save immediately after adding
-
-      // Focus the input field after Vue updates the DOM
+      this.widgets.push(widget);
+      this.saveToLocalStorage();
+      
+      // Focus input as before
       this.$nextTick(() => {
         const index = this.widgets.length - 1;
         const inputs = document.querySelectorAll('.search-input');
@@ -613,7 +719,7 @@ export default {
         }
       });
     },
- 
+
     // Improved startEditing method with reliable input focusing
     startEditing(index) {
       const widget = this.widgets[index];
@@ -647,6 +753,10 @@ export default {
       // Exit editing mode and set loading state immediately
       widget.isEditing = false;
       widget.isLoading = true;
+
+
+      // Remove any existing article widgets associated with this chart widget
+      this.removeAssociatedArticleWidgets(widget.id);
       
       // Simulated API call with data for the chart
       setTimeout(() => {
@@ -701,7 +811,22 @@ export default {
             // Select random article titles from the list
             for (let j = 0; j < articleCount; j++) {
               const randomIndex = Math.floor(Math.random() * articleTitles.length);
-              dataPointArticles.push(articleTitles[randomIndex]);
+              const title = articleTitles[randomIndex];
+              
+              // Create random publish date around current date (±2 days)
+              const pubDate = new Date(currentDate);
+              pubDate.setDate(pubDate.getDate() + Math.floor(Math.random() * 5) - 2);
+              
+              // Format the date as YYYY-MM-DD
+              const pubDateFormatted = pubDate.toISOString().split('T')[0];
+              
+              dataPointArticles.push({
+                title: title,
+                publishDate: pubDateFormatted,
+                url: `https://example.com/article/${i}-${j}`,
+                newsId: `NEWS-${i}${j}-${Math.floor(Math.random() * 10000)}`,
+                summary: `This is a summary of the article about ${widget.query}. It discusses important points related to the topic and provides valuable insights.`
+              });
             }
             
             articles.push(dataPointArticles);
@@ -723,8 +848,8 @@ export default {
           };
           
         } catch (error) {
-          console.error("Error creating chart data:", error);
-          // Fallback data
+          console.error("Error creating chart data:", error); 
+          // Update fallback data to use the new article format
           widget.chartData = {
             labels: ['Jan 1', 'Jan 2', 'Jan 3', 'Jan 4', 'Jan 5'],
             datasets: [{
@@ -734,11 +859,51 @@ export default {
               borderWidth: 1
             }],
             articles: [
-              [`Article about ${widget.query} on Jan 1`],
-              [`Article about ${widget.query} on Jan 2`],
-              [`Article about ${widget.query} on Jan 3`],
-              [`Article about ${widget.query} on Jan 4`],
-              [`Article about ${widget.query} on Jan 5`]
+              [
+                {
+                  title: `Article about ${widget.query} on Jan 1`,
+                  publishDate: "2023-01-01",
+                  url: "https://example.com/article/1",
+                  newsId: "NEWS-001",
+                  summary: `Summary about ${widget.query} from Jan 1.`
+                }
+              ],
+              [
+                {
+                  title: `Article about ${widget.query} on Jan 2`,
+                  publishDate: "2023-01-02", 
+                  url: "https://example.com/article/2",
+                  newsId: "NEWS-002",
+                  summary: `Summary about ${widget.query} from Jan 2.`
+                }
+              ],
+              [
+                {
+                  title: `Article about ${widget.query} on Jan 3`,
+                  publishDate: "2023-01-03",
+                  url: "https://example.com/article/3",
+                  newsId: "NEWS-003",
+                  summary: `Summary about ${widget.query} from Jan 3.`
+                }
+              ],
+              [
+                {
+                  title: `Article about ${widget.query} on Jan 4`,
+                  publishDate: "2023-01-04",
+                  url: "https://example.com/article/4",
+                  newsId: "NEWS-004",
+                  summary: `Summary about ${widget.query} from Jan 4.`
+                }
+              ],
+              [
+                {
+                  title: `Article about ${widget.query} on Jan 5`,
+                  publishDate: "2023-01-05",
+                  url: "https://example.com/article/5",
+                  newsId: "NEWS-005",
+                  summary: `Summary about ${widget.query} from Jan 5.`
+                }
+              ]
             ]
           };
         }
@@ -916,107 +1081,119 @@ export default {
         input._flatpickr.open();
       }
     },
-  // Add a method to ensure article widgets stay on top
-  ensureArticleWidgetsOnTop() {
-    // First, separate widgets by type
-    const articleWidgets = this.widgets.filter(w => w.isArticleWidget);
-    const searchWidgets = this.widgets.filter(w => !w.isArticleWidget);
-    
-    // Get highest z-index among search widgets
-    if (searchWidgets.length === 0 || articleWidgets.length === 0) {
-      return; // Nothing to do if we only have one type
-    }
-    
-    const highestSearchZIndex = Math.max(...searchWidgets.map(w => w.zIndex));
-    
-    // Check if any article widget has lower z-index than highest search widget
-    const needsUpdate = articleWidgets.some(w => w.zIndex <= highestSearchZIndex);
-    
-    if (needsUpdate) {
-      // Start assigning z-indices above the highest search widget
-      let nextZIndex = highestSearchZIndex + 1;
+
+    // Update methods that check widget type
+    ensureArticleWidgetsOnTop() {
+      // First, separate widgets by type
+      const articleWidgets = this.widgets.filter(w => w instanceof ArticleWidget);
+      const chartWidgets = this.widgets.filter(w => w instanceof ChartWidget);
       
-      // Update article widgets with ascending z-indices
-      articleWidgets.forEach(widget => {
-        widget.zIndex = nextZIndex++;
+      // Rest of method remains similar, but using instanceof instead of flag
+      // Get highest z-index among search widgets
+      if (chartWidgets.length === 0 || articleWidgets.length === 0) {
+        return; // Nothing to do if we only have one type
+      }
+      
+      const highestSearchZIndex = Math.max(...chartWidgets.map(w => w.zIndex));
+      
+      // Check if any article widget has lower z-index than highest search widget
+      const needsUpdate = articleWidgets.some(w => w.zIndex <= highestSearchZIndex);
+      
+      if (needsUpdate) {
+        // Start assigning z-indices above the highest search widget
+        let nextZIndex = highestSearchZIndex + 1;
+        
+        // Update article widgets with ascending z-indices
+        articleWidgets.forEach(widget => {
+          widget.zIndex = nextZIndex++;
+        });
+        
+        // Update our highest z-index tracker
+        this.highestZIndex = nextZIndex;
+        
+        // Save changes
+        this.saveToLocalStorage();
+      }
+    },
+
+    // Add this new method to remove associated article widgets
+    removeAssociatedArticleWidgets(parentId) {
+      // Find all article widgets with this parent ID
+      const articleWidgetsToRemove = this.widgets.filter(widget => 
+        this.isArticleWidget(widget) && widget.parentId === parentId
+      );
+      
+      if (articleWidgetsToRemove.length === 0) return;
+      
+      // Remove each widget from the array
+      articleWidgetsToRemove.forEach(widget => {
+        const index = this.widgets.findIndex(w => w.id === widget.id);
+        if (index !== -1) {
+          this.widgets.splice(index, 1);
+        }
       });
       
-      // Update our highest z-index tracker
-      this.highestZIndex = nextZIndex;
-      
-      // Save changes
+      // Save state after removal
       this.saveToLocalStorage();
-    }
-  },
-  // Add this new method to create an articles widget
-  showArticlesWidget(data, sourceWidget) {  
-    // Get viewport dimensions for constraint checking
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    
-    // Calculate position for new widget (offset from source widget)
-    // const newX = sourceWidget.x;
-    // const newY = sourceWidget.y + 50;
-    // Calculate position - directly below and slightly to the right of the data point
-    const offsetX = 5; // Offset to the right
-    const offsetY = 5; // Offset downward
-    // Get dashboard container position
-    const dashboardContainer = document.querySelector('.dashboard-area');
-    const containerRect = dashboardContainer.getBoundingClientRect();
-    
-    // Calculate new position, adjusting for the dashboard container's offset
-    let newX = data.x - containerRect.left + offsetX;
-    let newY = data.y - containerRect.top + offsetY;
-    
-    // Create the new widget with default dimensions
-    const widgetWidth = 300;
-    const widgetHeight = 250;
+    },
 
-    // Ensure the widget stays within viewport bounds
-    // Right edge constraint
-    if (newX + widgetWidth > viewportWidth) {
-      newX = viewportWidth - widgetWidth - 10;
-    }
-    
-    // Bottom edge constraint
-    if (newY + widgetHeight > viewportHeight) {
-      newY = viewportHeight - widgetHeight - 10;
-    }
+    showArticlesWidget(data, sourceWidget) {      
+      // Get viewport dimensions for constraint checking
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      
+      // Calculate position for new widget (offset from source widget)
+      const offsetX = 0.5; // Offset to the right
+      const offsetY = 1; // Offset downward
 
-    // Create a title combining query and data point
-    const title = `${sourceWidget.query}: ${data.dataPoint} (${data.value.toFixed(2)})`;
+      // Get dashboard container position
+      const dashboardContainer = document.querySelector('.dashboard-area');
+      const containerRect = dashboardContainer.getBoundingClientRect();
+      
+      // Calculate new position, adjusting for the dashboard container's offset
+      let newX = data.x - containerRect.left + offsetX;
+      let newY = data.y - containerRect.top + offsetY;
+      
+      // Create the new widget with default dimensions
+      const widgetWidth = 200;
+      const widgetHeight = 250;
+
+      // Ensure the widget stays within viewport bounds
+      // Right edge constraint
+      if (newX + widgetWidth > viewportWidth) {
+        newX = viewportWidth - widgetWidth - 10;
+      }
+      
+      // Bottom edge constraint
+      if (newY + widgetHeight > viewportHeight) {
+        newY = viewportHeight - widgetHeight - 10;
+      }
+      
+      // Find the highest z-index among all widgets and add a large value to ensure it's on top
+      // Use a base z-index that's higher than regular widgets
+      const articleBaseZIndex = 10000; // Base z-index for article widgets
+      const highestExistingZIndex = Math.max(...this.widgets.map(w => w.zIndex));
+      const newZIndex = Math.max(highestExistingZIndex + 100, articleBaseZIndex);
+      
+      // Create an ArticleWidget instead of a generic object with a flag
+      const articlesWidget = new ArticleWidget(
+        this.nextWidgetId++,
+        newX,
+        newY,
+        widgetWidth,
+        widgetHeight,
+        newZIndex,
+        sourceWidget.query,
+        data.dataPoint,
+        data.value,
+        data.articles,
+        sourceWidget.id
+      );
+      
+      this.widgets.push(articlesWidget);
+      this.focusedWidgetId = articlesWidget.id;
+    },
     
-    // Find the highest z-index among all widgets and add a large value to ensure it's on top
-    // Use a base z-index that's higher than regular widgets
-    const articleBaseZIndex = 10000; // Base z-index for article widgets
-    const highestExistingZIndex = Math.max(...this.widgets.map(w => w.zIndex));
-    const newZIndex = Math.max(highestExistingZIndex + 100, articleBaseZIndex);
-    
-    // Create the new widget
-    const articlesWidget = {
-      id: this.nextWidgetId++,
-      x: newX,
-      y: newY,
-      width: widgetWidth,
-      height: widgetHeight,
-      // zIndex: this.highestZIndex++,
-      zIndex: newZIndex,
-      query: sourceWidget.query,
-      isEditing: false,
-      isLoading: false,
-      isArticleWidget: true, // Flag to identify this as an article widget
-      sourceDataPoint: data.dataPoint,
-      sourceValue: data.value,
-      articles: data.articles,
-      title: title
-    };
-    
-    // Add the widget to the array
-    this.widgets.push(articlesWidget);
-    
-    // Focus this widget
-    this.focusedWidgetId = articlesWidget.id;
-  }
   }
 };
 </script>
@@ -1111,6 +1288,12 @@ body {
   border: 1px solid var(--border-color);
 }
 
+/* Add to your existing styles */
+.non-draggable .widget-header {
+  pointer-events: auto; /* Allow clicks but not dragging */
+  cursor: default; /* Change cursor to indicate it's not draggable */
+}
+
 /* Add this to your existing styles */
 .widget-title {
   white-space: nowrap;
@@ -1179,8 +1362,9 @@ input[type="text"] {
 }
 
 .add-button:hover, .reset-button:hover {
-  background-color: var(--accent-color);
-  color: var(--primary-bg);
+  /* background-color: var(--accent-color); */
+  background-color: var(--secondary-bg);
+  /* color: var(--primary-bg); */
 }
 
 /* Add margin to reset button to create spacing */
@@ -1593,6 +1777,7 @@ input[type="number"] {
 }
 
 /* Article widget styles */
+
 .articles-container {
   display: flex;
   flex-direction: column;
@@ -1602,7 +1787,17 @@ input[type="number"] {
   /* position: absolute; */
 }
 
-.article-header {
+/* Make article widget header more prominent since it now contains the key info */
+.article-widget .widget-header h3 {
+  /* background-color: var(--accent-color); */
+  font-size: calc(0.75 * var(--base-font-size));
+}
+
+/* .dark-mode .article-widget .widget-header {
+  background-color: var(--dark-accent-color);
+} */
+
+/* .article-header {
   padding: calc(var(--base-unit)) calc(2 * var(--base-unit));
   border-bottom: 1px solid var(--border-color);
   margin-bottom: calc(2 * var(--base-unit));
@@ -1612,18 +1807,18 @@ input[type="number"] {
   margin: 0;
   font-size: calc(0.85 * var(--base-font-size));
   font-weight: normal;
-}
+} */
 
 .article-list {
   flex: 1;
   overflow-y: auto;
-  padding: 0 calc(2 * var(--base-unit));
+  padding: 0 calc(0 * var(--base-unit));
 }
 
 .article-item {
-  padding: calc(2 * var(--base-unit));
-  margin-bottom: calc(2 * var(--base-unit));
-  border: 1px solid var(--border-color);
+  padding: calc(1 * var(--base-unit));
+  margin-bottom: calc(1 * var(--base-unit));
+  /* border: 1px solid var(--border-color); */
   font-size: calc(0.8 * var(--base-font-size));
   cursor: pointer;
   transition: background-color 0.1s;
@@ -1727,7 +1922,8 @@ input[type="number"] {
 .dark-mode .add-button:hover,
 .dark-mode .reset-button:hover {
   background-color: var(--dark-accent-color);
-  color: var(--dark-primary-bg);
+  /* background-color: var(--dark-secondary-bg); */
+  color: var(--dark-text-color);
 }
 
 .dark-mode .toggle-icon {

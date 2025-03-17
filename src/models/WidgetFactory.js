@@ -1,0 +1,45 @@
+import { Widget } from './Widget';
+import { ChartWidget } from './ChartWidget';
+import { ArticleWidget } from './ArticleWidget';
+
+export class WidgetFactory {
+  static fromJSON(data) {
+    if (!data) return null;
+
+    switch (data.type) {
+      case 'ChartWidget':
+        const chartWidget = new ChartWidget(
+          data.id, data.x, data.y, data.width, data.height, data.zIndex, data.query
+        );
+        chartWidget.chartData = data.chartData;
+        chartWidget.startDate = data.startDate;
+        chartWidget.endDate = data.endDate;
+        chartWidget.dayInterval = data.dayInterval || 1;
+        return chartWidget;
+
+      case 'ArticleWidget':
+        return new ArticleWidget(
+          data.id, data.x, data.y, data.width, data.height, data.zIndex,
+          data.query, data.sourceDataPoint, data.sourceValue, data.articles, data.parentId
+        );
+
+      default:
+        // For backward compatibility with old widget format
+        if (data.isArticleWidget) {
+          return new ArticleWidget(
+            data.id, data.x, data.y, data.width, data.height, data.zIndex,
+            data.query, data.sourceDataPoint, data.sourceValue, data.articles, data.parentId
+          );
+        } else {
+          const legacyWidget = new ChartWidget(
+            data.id, data.x, data.y, data.width, data.height, data.zIndex, data.query
+          );
+          legacyWidget.chartData = data.chartData;
+          legacyWidget.startDate = data.startDate;
+          legacyWidget.endDate = data.endDate;
+          legacyWidget.dayInterval = data.dayInterval || 1;
+          return legacyWidget;
+        }
+    }
+  }
+}
