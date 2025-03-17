@@ -297,6 +297,7 @@ import { ChartWidget } from '../models/ChartWidget';
 import { ArticleWidget } from '../models/ArticleWidget';
 import { WidgetFactory } from '../models/WidgetFactory';
 import { Chart } from 'chart.js';
+import { defineAsyncComponent } from 'vue';
 
 export default {
   // Register with correct capitalization and name
@@ -468,10 +469,14 @@ export default {
         const savedDarkMode = localStorage.getItem('dashboardDarkMode');
         if (savedDarkMode !== null) {
           this.darkMode = savedDarkMode === 'true';
+        } else {
+          this.darkMode = true;
         }
         
         // Load dashboard state
         const savedState = localStorage.getItem('dashboardState');
+        let hasLoadedWidgets = false;
+
         if (!savedState) return;
         
         const parsedState = JSON.parse(savedState);
@@ -481,6 +486,7 @@ export default {
           this.widgets = parsedState.widgets.map(widgetData => 
             WidgetFactory.fromJSON(widgetData)
           );
+          hasLoadedWidgets = this.widgets.length > 0;
         }
 
         // Restore counters
@@ -509,6 +515,12 @@ export default {
             y: Math.min(maxY + this.positionOffset, this.maxPositionY)
           };
         }
+        // Add default widget if no widgets were loaded
+        if (!hasLoadedWidgets) {
+          this.$nextTick(() => {
+            this.addDefaultWidget();
+          });
+        }
         // After loading widgets, convert them to class instances
         this.$nextTick(() => {
           this.migrateWidgetsToClasses();
@@ -523,6 +535,43 @@ export default {
         this.nextWidgetId = 1;
         this.highestZIndex = 1;
       }
+    },
+
+    // Add new method to create default widget
+    addDefaultWidget() {
+      const computedStyle = getComputedStyle(document.documentElement);
+      const baseUnit = parseFloat(computedStyle.getPropertyValue('--base-unit'));
+      
+      // Format today's date and a week ago for defaults
+      const today = new Date();
+      const tenDaysAgo = new Date(today);
+      tenDaysAgo.setDate(today.getDate() - 10);
+      
+      // const formatDate = (date) => {
+      //   const year = date.getFullYear();
+      //   const month = String(date.getMonth() + 1).padStart(2, '0');
+      //   const day = String(date.getDate()).padStart(2, '0');
+      //   return `${year}-${month}-${day}`;
+      // };
+
+      // Create a new ChartWidget instead of a generic object
+      const defaultWidget = new ChartWidget(
+        this.nextWidgetId++,
+        this.startingPosition,
+        this.startingPosition,
+        Math.round(100 * baseUnit * 16),
+        Math.round(100 * baseUnit * 16),
+        this.highestZIndex++,
+        "will there be tomorrow?"
+      );
+      defaultWidget.startDate = this.formatDate(tenDaysAgo);
+      defaultWidget.endDate = this.formatDate(today);      
+      this.widgets.push(defaultWidget);
+      
+      // Auto-execute search query
+      this.$nextTick(() => {
+        this.submitQuery(0);
+      });
     },
 
     clearStorage() {
@@ -661,6 +710,13 @@ export default {
       this.activeWidget = null;
     },
 
+    formatDate(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    },
+
 // Update widget creation
     addWidget() {
       const newX = this.lastPosition.x + this.positionOffset;
@@ -680,12 +736,12 @@ export default {
       const tenDaysAgo = new Date(today);
       tenDaysAgo.setDate(today.getDate() - 10);
       
-      const formatDate = (date) => {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-      };
+      // const formatDate = (date) => {
+      //   const year = date.getFullYear();
+      //   const month = String(date.getMonth() + 1).padStart(2, '0');
+      //   const day = String(date.getDate()).padStart(2, '0');
+      //   return `${year}-${month}-${day}`;
+      // };
 
       // Create a new ChartWidget instead of a generic object
       const widget = new ChartWidget(
@@ -701,8 +757,8 @@ export default {
       // Set additional properties
       widget.isEditing = true;
       widget.showSettings = true;
-      widget.startDate = formatDate(tenDaysAgo);
-      widget.endDate = formatDate(today);
+      widget.startDate = this.formatDate(tenDaysAgo);
+      widget.endDate = this.formatDate(today);
       
       this.lastPosition.x = newX;
       this.lastPosition.y = newY;
