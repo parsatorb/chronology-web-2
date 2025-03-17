@@ -96,6 +96,7 @@
           'window-widget', 
           { 'widget-focused': widget.id === focusedWidgetId,
             'article-widget': isArticleWidget(widget),
+            'article-summary-widget': isArticleSummaryWidget(widget),
             'non-draggable': isArticleWidget(widget)
           }
         ]"
@@ -109,11 +110,14 @@
         >
           <h3 class="widget-title">
             <template v-if="isArticleWidget(widget)">
-            {{ widget.sourceDataPoint }} ({{ widget.sourceValue.toFixed(2) }})
-          </template>
-          <template v-else>
-            {{ widget.query ? widget.query : 'Chart ' + widget.id }}
-          </template>
+              {{ widget.sourceDataPoint }} ({{ widget.sourceValue.toFixed(2) }})
+            </template>
+            <template v-else-if="isArticleSummaryWidget(widget)">
+              {{ widget.article.title }}
+            </template>
+            <template v-else>
+              {{ widget.query ? widget.query : 'Chart ' + widget.id }}
+            </template>
             <!-- {{ widget.query ? widget.query : 'Chart ' + widget.id }} -->
           </h3>
           <button @click="removeWidget(index)" class="close-btn">×</button>
@@ -225,55 +229,47 @@
             />
           </div>
 
-          <!-- <div v-if="isArticleWidget(widget)" class="articles-container">
-            <div class="article-list">
-              <div v-if="widget.articles && widget.articles.length > 0" class="article-items">
-                <div v-for="(article, i) in widget.articles" :key="i" class="article-item">
-                  {{ article }}
-                </div>
-              </div>
-              <div v-else class="no-articles">
-                No articles found for this data point.
-              </div>
-            </div>
-          </div> -->
-
           <div v-if="isArticleWidget(widget)" class="articles-container">
           <div class="article-list">
             <div v-if="widget.articles && widget.articles.length > 0" class="article-items">
-              <div v-for="(article, i) in widget.articles" :key="i" class="article-item">
+              <div 
+                v-for="(article, i) in widget.articles" 
+                :key="i" 
+                class="article-item"
+                :class="{'article-selected': isArticleSelected(article, widget)}"
+                @click="showArticleSummary(article, widget)"
+              >
                 <div class="article-date">{{ article.publishDate }}</div>
                 <div class="article-title">{{ article.title }}</div>
-                <!-- <div class="article-actions">
-                  <button class="article-details-btn" @click="toggleArticleDetails(article, i)">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="12" y1="8" x2="12" y2="16"></line>
-                      <line x1="8" y1="12" x2="16" y2="12"></line>
-                    </svg>
-                  </button>
-                </div> -->
-                <!-- <div v-if="article.showDetails" class="article-details">
-                  <div class="article-detail-row">
-                    <span class="detail-label">News ID:</span> 
-                    <span class="detail-value">{{ article.newsId }}</span>
-                  </div>
-                  <div class="article-detail-row">
-                    <span class="detail-label">Summary:</span>
-                    <p class="article-summary">{{ article.summary }}</p>
-                  </div>
-                  <div class="article-detail-row">
-                    <a :href="article.url" target="_blank" class="article-link">Read Full Article</a>
-                  </div>
-                </div> -->
               </div>
             </div>
             <div v-else class="no-articles">
               No articles found for this data point.
+            </div>  
+          </div>
+          </div>
+
+          <div v-if="isArticleSummaryWidget(widget)" class="article-summary-container">
+            <div class="article-summary-content">
+              <h3 class="summary-title">{{ widget.article.title }}</h3>
+              <div class="summary-meta">
+                <span class="summary-date">{{ widget.article.publishDate }}</span>
+                <span class="summary-source" v-if="widget.article.source">
+                  | {{ widget.article.source }}
+                </span>
+              </div>
+              <p class="summary-text">{{ widget.article.summary }}</p>
+              <div class="summary-actions">
+                <a 
+                  :href="widget.article.url" 
+                  target="_blank" 
+                  class="learn-more-link"
+                >
+                  Learn More
+                </a>
+              </div>
             </div>
           </div>
-        </div>
-
         </div>
         
         <!-- Resize handle -->
@@ -295,6 +291,7 @@ import "../assets/flatpickr.css";
 import { Widget } from '../models/Widget';
 import { ChartWidget } from '../models/ChartWidget';
 import { ArticleWidget } from '../models/ArticleWidget';
+import { ArticleSummaryWidget } from '../models/ArticleSummaryWidget';
 import { WidgetFactory } from '../models/WidgetFactory';
 import { Chart } from 'chart.js';
 import { defineAsyncComponent } from 'vue';
@@ -378,6 +375,16 @@ export default {
           input._flatpickr.destroy();
         }
       });
+    },
+
+    // Helper methods for safe type checking during transition
+    isChartWidget(widget) {
+      try {
+        return (widget instanceof ChartWidget);
+      } catch (e) {
+        // Fallback to property-based check if instanceof fails
+        return !widget.sourceDataPoint;
+      }
     },
 
     // Helper methods for safe type checking during transition
@@ -585,9 +592,15 @@ export default {
     },
 
     removeWidget(index) {
-      if (this.widgets[index] instanceof ChartWidget) {
-        this.removeAssociatedArticleWidgets(this.widgets[index].id);
+      const widget = this.widgets[index];
+      const widgetId = widget.id;
+      if (this.isChartWidget(widget)) {
+        this.removeAssociatedArticleWidgets(widgetId);
         // this.removeAssociatedArticleWidgets(index);
+      }
+      // If this was an article widget, remove all associated summary widgets
+      if (this.isArticleWidget(widget)) {
+        this.removeAssociatedSummaryWidgets(widgetId);
       }
       this.widgets.splice(index, 1);
     },
@@ -690,6 +703,14 @@ export default {
               // Move the child widget by the same amount
               childWidget.x += actualDeltaX;
               childWidget.y += actualDeltaY;
+
+              // Now also move any summary widgets related to this article widget
+              this.widgets.forEach((summaryWidget) => {
+                if (this.isArticleSummaryWidget(summaryWidget) && summaryWidget.parentId === childWidget.id) {
+                  summaryWidget.x += actualDeltaX;
+                  summaryWidget.y += actualDeltaY;
+                }
+              });
             }
           });
         }
@@ -1193,6 +1214,24 @@ export default {
       this.saveToLocalStorage();
     },
 
+
+    // Add method to remove summary widgets
+    removeAssociatedSummaryWidgets(parentId) {
+      const summaryWidgetsToRemove = this.widgets.filter(widget => 
+        this.isArticleSummaryWidget(widget) && widget.parentId === parentId
+      );
+      
+      if (summaryWidgetsToRemove.length === 0) return;
+      
+      summaryWidgetsToRemove.forEach(widget => {
+        const index = this.widgets.findIndex(w => w.id === widget.id);
+        if (index !== -1) {
+          this.widgets.splice(index, 1);
+        }
+      });
+      this.saveToLocalStorage();
+    },
+
     showArticlesWidget(data, sourceWidget) {      
       // Get viewport dimensions for constraint checking
       const viewportWidth = window.innerWidth;
@@ -1211,8 +1250,8 @@ export default {
       let newY = data.y - containerRect.top + offsetY;
       
       // Create the new widget with default dimensions
-      const widgetWidth = 200;
-      const widgetHeight = 250;
+      const widgetWidth = 250;
+      const widgetHeight = 350;
 
       // Ensure the widget stays within viewport bounds
       // Right edge constraint
@@ -1250,6 +1289,67 @@ export default {
       this.focusedWidgetId = articlesWidget.id;
     },
     
+    // Add to methods section
+    showArticleSummary(article, articleWidget) {
+      // Calculate position to the right of the article widget
+      const margin = -1;
+      const newX = articleWidget.x + articleWidget.width + margin;
+      const newY = articleWidget.y;
+      
+      // Default dimensions
+      const summaryWidth = 300;
+      const summaryHeight = articleWidget.height;
+      
+      // Check if there's already a summary widget for this article widget
+      let summaryWidget = this.widgets.find(w => 
+        this.isArticleSummaryWidget(w) && w.parentId === articleWidget.id
+      );
+      
+      if (summaryWidget) {
+        // Update existing widget
+        summaryWidget.article = article;
+        summaryWidget.x = newX;
+        summaryWidget.y = newY;
+        this.bringToFront(this.widgets.findIndex(w => w.id === summaryWidget.id));
+      } else {
+        // Create new summary widget
+        summaryWidget = new ArticleSummaryWidget(
+          this.nextWidgetId++,
+          newX,
+          newY,
+          summaryWidth,
+          summaryHeight,
+          this.highestZIndex++,
+          articleWidget.query,
+          article,
+          articleWidget.id
+        );
+        
+        this.widgets.push(summaryWidget);
+      }
+      
+      this.saveToLocalStorage();
+    },
+
+    // Add helper method for type checking
+    isArticleSummaryWidget(widget) {
+      try {
+        return widget instanceof ArticleSummaryWidget;
+      } catch (e) {
+        // Fallback to property-based check
+        return !!widget.article && !!widget.parentId;
+      }
+    },
+
+    isArticleSelected(article, articleWidget) {
+      // Check if there's a summary widget showing this article
+      return this.widgets.some(w => 
+        this.isArticleSummaryWidget(w) && 
+        w.parentId === articleWidget.id && 
+        w.article.newsId === article.newsId
+      );
+    }
+
   }
 };
 </script>
@@ -1846,7 +1946,7 @@ input[type="number"] {
 /* Make article widget header more prominent since it now contains the key info */
 .article-widget .widget-header h3 {
   /* background-color: var(--accent-color); */
-  font-size: calc(0.75 * var(--base-font-size));
+  font-size: calc(0.8 * var(--base-font-size));
 }
 
 /* .dark-mode .article-widget .widget-header {
@@ -1874,10 +1974,9 @@ input[type="number"] {
 .article-item {
   padding: calc(1 * var(--base-unit));
   margin-bottom: calc(1 * var(--base-unit));
-  /* border: 1px solid var(--border-color); */
   font-size: calc(0.8 * var(--base-font-size));
   cursor: pointer;
-  transition: background-color 0.1s;
+  transition: background-color 0.1s, border-left-color 0.2s;
   overflow-wrap: break-word; 
 }
 
@@ -1885,7 +1984,17 @@ input[type="number"] {
   background-color: var(--secondary-bg);
 }
 
+.article-selected {
+  border-left-color: var(--accent-color);
+  background-color: var(--secondary-bg);
+}
+
 .dark-mode .article-item:hover {
+  background-color: var(--dark-secondary-bg);
+}
+
+.dark-mode .article-selected {
+  border-left-color: var(--dark-accent-color);
   background-color: var(--dark-secondary-bg);
 }
 
@@ -1894,6 +2003,76 @@ input[type="number"] {
   padding: calc(4 * var(--base-unit));
   color: var(--accent-color);
   font-style: italic;
+}
+
+
+/* Article Summary Widget styles */
+.article-summary-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: calc(3 * var(--base-unit));
+}
+
+/* Make article widget header more prominent since it now contains the key info */
+.article-summary-widget .widget-header h3 {
+  /* background-color: var(--accent-color); */
+  font-size: calc(0.8 * var(--base-font-size));
+}
+
+.article-summary-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.summary-title {
+  font-size: calc(1.1 * var(--base-font-size));
+  margin-top: 0;
+  margin-bottom: calc(2 * var(--base-unit));
+  line-height: 1.4;
+}
+
+.summary-meta {
+  font-size: calc(0.75 * var(--base-font-size));
+  color: var(--accent-color);
+  margin-bottom: calc(3 * var(--base-unit));
+}
+
+.summary-text {
+  flex: 1;
+  line-height: 1.5;
+  margin: 0;
+  font-size: calc(0.75 * var(--base-font-size));
+}
+
+.summary-actions {
+  margin-top: calc(4 * var(--base-unit));
+  text-align: right;
+}
+
+.learn-more-link {
+  display: inline-block;
+  color: var(--text-color);
+  text-decoration: none;
+  padding: calc(1 * var(--base-unit)) calc(1.5 * var(--base-unit));
+  border: 1px solid var(--border-color);
+  transition: background-color 0.2s;
+  font-size: calc(0.75 * var(--base-font-size));
+}
+
+.learn-more-link:hover {
+  background-color: var(--secondary-bg);
+}
+
+.dark-mode .learn-more-link {
+  color: var(--dark-text-color);
+  border: 1px solid var(--dark-border-color);
+}
+
+.dark-mode .learn-more-link:hover {
+  background-color: var(--dark-secondary-bg);
 }
 
 /* Dark mode styles */

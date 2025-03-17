@@ -1,6 +1,7 @@
 import { Widget } from './Widget';
 import { ChartWidget } from './ChartWidget';
 import { ArticleWidget } from './ArticleWidget';
+import { ArticleSummaryWidget } from './ArticleSummaryWidget';
 
 export class WidgetFactory {
   static fromJSON(data) {
@@ -21,6 +22,12 @@ export class WidgetFactory {
         return new ArticleWidget(
           data.id, data.x, data.y, data.width, data.height, data.zIndex,
           data.query, data.sourceDataPoint, data.sourceValue, data.articles, data.parentId
+        );
+
+      case 'ArticleSummaryWidget':
+        return new ArticleSummaryWidget(
+          data.id, data.x, data.y, data.width, data.height, data.zIndex,
+          data.query, data.article, data.parentId
         );
 
       default:
