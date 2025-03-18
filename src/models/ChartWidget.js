@@ -4,6 +4,7 @@ export class ChartWidget extends Widget {
   constructor(id, x, y, width, height, zIndex, query = '') {
     super(id, x, y, width, height, zIndex, query);
     this.chartData = null;
+    this.articles = null;
     this.startDate = null;
     this.endDate = null;
     this.dayInterval = 1;
@@ -13,6 +14,7 @@ export class ChartWidget extends Widget {
     return {
       ...super.toJSON(),
       chartData: this.chartData,
+      articles: this.articles,
       startDate: this.startDate,
       endDate: this.endDate,
       dayInterval: this.dayInterval

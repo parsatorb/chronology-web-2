@@ -6,16 +6,22 @@
 </template>
 
 <script>
-import { Chart, LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip } from 'chart.js';
+import { Chart, 
+  LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip,
+  Filler} from 'chart.js';
 
 // Register the required Chart.js components
-Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip);
+Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Filler);
 
 export default {
   props: {
     chartData: {
       type: Object,
       required: true
+    },
+    articles: {
+      type: Array,
+      retuired: true
     },
     darkMode: {
       type: Boolean,
@@ -25,7 +31,7 @@ export default {
   data() {
     return {
       chart: null,
-      articles: null
+      updateInProgress: false // Add this flag
     };
   },
   computed: {
@@ -84,86 +90,26 @@ export default {
     }
   },
   methods: {
-    // getChartOptions() {
 
-    //   const computedStyle = getComputedStyle(document.documentElement);
-    //   const baseFontSize = parseFloat(computedStyle.getPropertyValue('--base-font-size'));
-    //   try {
-    //     return {
-    //       responsive: true,
-    //       maintainAspectRatio: false,
-    //       animation: false,
-    //       elements: {
-    //         line: {
-    //           tension: 0,
-    //           borderWidth: 1
-    //         },
-    //         point: {
-    //           radius: 2,
-    //           hitRadius: 5
-    //         }
-    //       },
-    //       scales: {
-    //         y: {
-    //           beginAtZero: true,
-    //           grid: {
-    //             color: this.chartColors.grid,
-    //             borderDash: [2, 2]
-    //           },
-    //           ticks: {
-    //             color: this.chartColors.text,
-    //             font: {
-    //               family: this.fontFamily,
-    //               size: Math.round(.75 * baseFontSize * 16)
-    //             }
-    //           }
-    //         },
-    //         x: {
-    //           grid: {
-    //             color: this.chartColors.grid,
-    //             borderDash: [2, 2]
-    //           },
-    //           ticks: {
-    //             color: this.chartColors.text,
-    //             font: {
-    //               family: this.fontFamily,
-    //               size: Math.round(.75 * baseFontSize * 16)
-    //             },
-    //           }
-    //         }
-    //       },
-    //       plugins: {
-    //         legend: {
-    //           display: false
-    //         },
-    //         tooltip: {
-    //           backgroundColor: this.chartColors.background,
-    //           titleColor: this.chartColors.text,
-    //           bodyColor: this.chartColors.text,
-    //           borderColor: this.chartColors.grid,
-    //           borderWidth: 1,
-    //           cornerRadius: 0,
-    //           titleFont: {
-    //             family: this.fontFamily,
-    //             size: Math.round(.75 * baseFontSize * 16)
-    //           },
-    //           bodyFont: {
-    //             family: this.fontFamily,
-    //             size: Math.round(.75 * baseFontSize * 16)
-    //           },
-    //         }
+    // This is the safe method to update chart data
+    safeUpdateChart() {
+      // Store articles separately instead of on chart object
+      // this.articles = this.chartData.articles ? 
+      //   JSON.parse(JSON.stringify(this.chartData.articles)) : 
+      //   null;
+      
+      // Destroy and recreate the chart instead of updating
+      if (this.chart) {
+        this.chart.destroy();
+        this.chart = null;
+      }
+      
+      // Create fresh chart with new data
+      this.$nextTick(() => {
+        this.createChart();
+      });
+    },
 
-    //       }
-    //     };
-    //   } catch (err) {
-    //     console.error('Error generating chart options:', err);
-    //     return {
-    //       responsive: true,
-    //       maintainAspectRatio: false,
-    //       plugins: { legend: { display: false } }
-    //     };
-    //   }
-    // },
     getChartOptions() {
       try {
         // Get base font size from CSS variable
@@ -260,37 +206,6 @@ export default {
         };
       }
     },
-
-    // createArticles(){
-    //   if (!this.chartData || !this.chartData.labels) return [];
-      
-    //   // var all_articles = [];
-    //   // Create dummy articles for each data point
-    //   const dummyArticleTitles = [
-    //     "Understanding trends in historical context",
-    //     "Analytical overview of monthly patterns",
-    //     "Comparative study of data variations",
-    //     "Deep dive into statistical anomalies",
-    //     "Research findings on cyclical patterns",
-    //     "Key insights from longitudinal analysis",
-    //     "Exploring causality in data fluctuations",
-    //     "Expert interpretation of significant shifts"
-    //   ];
-      
-    //   // Create an array of article arrays (one array per data point)
-    //   return this.chartData.labels.map(() => {
-    //     const articleCount = Math.floor(Math.random() * 3) + 2; // 2-4 articles
-    //     const articles = [];
-        
-    //     // Select random article titles for this data point
-    //     for (let j = 0; j < articleCount; j++) {
-    //       const randomIndex = Math.floor(Math.random() * dummyArticleTitles.length);
-    //       articles.push(dummyArticleTitles[randomIndex]);
-    //     }
-        
-    //     return articles;
-    //   });
-    // },
       
     createChart() {
       try {
@@ -303,17 +218,12 @@ export default {
         
         // Make a deep copy of chart data
         const chartData = JSON.parse(JSON.stringify(this.chartData));
+        let articles = this.articles;
         
         // Create dummy articles 
         // let all_articles = chartData.articles;
-        if (!chartData.articles){
-          chartData.articles = this.chartData.labels.map(() => {[]});
-          // Also ensure the prop is updated for parent components
-          // Use Vue.set or this.$set to ensure reactivity
-          this.$emit('update:chartData', {
-            ...this.chartData,
-            articles: chartData.articles
-          });
+        if (!articles){
+          articles = this.chartData.labels.map(() => {[]});
         }
         
         // Attach articles to the dataset
@@ -322,7 +232,13 @@ export default {
           for(const dataset of chartData.datasets){
             // dataset.articles = all_articles;
             // Apply chart colors
-            dataset.borderColor = this.chartColors.line;
+            if (dataset.label === 'mean') {
+              dataset.borderColor = this.chartColors.line;
+            } else {
+              dataset.borderColor = this.chartColors.line + '48';
+            }
+            dataset.backgroundColor = this.chartColors.line+'18';
+            // dataset.fill = true;
             dataset.pointBackgroundColor = this.chartColors.line;
             dataset.pointHoverBackgroundColor = this.chartColors.text;
             dataset.pointHoverBorderColor = this.chartColors.line;
@@ -339,7 +255,7 @@ export default {
             const dataIndex = elements[0].index;
             const dataPoint = chartData.labels[dataIndex];
             const value = chartData.datasets[0].data[dataIndex];
-            const articles = chartData.articles[dataIndex] || [];
+            const local_articles = articles[dataIndex] || [];
                     
             // Get click position coordinates
             // const rect = event.chart.canvas.getBoundingClientRect();
@@ -352,7 +268,7 @@ export default {
               dataIndex,
               dataPoint,
               value,
-              articles,
+              articles: local_articles,
               label: chartData.datasets[0].label,
               x: x,
               y: y
@@ -374,36 +290,24 @@ export default {
       }
     },
     
+    // Replace your updateChart method with this one
     updateChart() {
+      if (this.updateInProgress) return;
+      
       try {
-        if (!this.chart) {
-          this.createChart();
-          return;
-        }
-        
-        if (!this.chart.data || !this.chart.data.datasets) return;
-        
-        console.log("Updating chart colors for dark mode:", this.darkMode);
-        console.log("Using colors:", this.chartColors);
-        
-        // Update datasets with correct colors
-        for (const dataset of this.chart.data.datasets) {
-          dataset.borderColor = this.chartColors.line;
-          dataset.pointBackgroundColor = this.chartColors.line;
-        }
-        
-        // Update chart options
-        this.chart.options = this.getChartOptions();
-        this.chart.update('none'); // Update without animation
+        this.updateInProgress = true;
+        this.recreateChart();
+        // this.safeUpdateChart(); // Use the safer approach
       } catch (err) {
-        console.error('Error updating chart:', err);
+        console.error('Error in chart update:', err);
+      } finally {
+        this.updateInProgress = false;
       }
     },
     
     // Complete chart recreation - use for theme changes
     recreateChart() {
-      console.log("Recreating chart with new colors:", this.chartColors);
-      
+      // console.log("Recreating chart with new colors:", this.chartColors);
       if (this.chart) {
         this.chart.destroy();
         this.chart = null;

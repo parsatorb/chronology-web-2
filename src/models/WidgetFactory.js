@@ -12,6 +12,7 @@ export class WidgetFactory {
         const chartWidget = new ChartWidget(
           data.id, data.x, data.y, data.width, data.height, data.zIndex, data.query
         );
+        chartWidget.articles = data.articles;
         chartWidget.chartData = data.chartData;
         chartWidget.startDate = data.startDate;
         chartWidget.endDate = data.endDate;

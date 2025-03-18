@@ -30,53 +30,67 @@
         </button>
       </div>
 
-      <div class="theme-toggle">
-        <!-- Sun icon SVG - clickable -->
-        <svg 
-          class="toggle-icon" 
-          :class="{'active': !darkMode}"
-          @click="darkMode = false"
-          xmlns="http://www.w3.org/2000/svg" 
-          width="20" 
-          height="20" 
-          viewBox="0 0 24 24" 
-          fill="none" 
-          stroke="currentColor" 
-          stroke-width="1.5" 
-          stroke-linecap="square" 
-          stroke-linejoin="miter"
-        >
-          <circle cx="12" cy="12" r="5"></circle>
-          <line x1="12" y1="1" x2="12" y2="3"></line>
-          <line x1="12" y1="21" x2="12" y2="23"></line>
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-          <line x1="1" y1="12" x2="3" y2="12"></line>
-          <line x1="21" y1="12" x2="23" y2="12"></line>
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-        </svg>
-        <label class="square-switch">
-          <input type="checkbox" v-model="darkMode">
-          <span class="square-slider"></span>
-        </label>
-        <!-- Moon icon SVG - clickable -->
-        <svg 
-          class="toggle-icon" 
-          :class="{'active': darkMode}"
-          @click="darkMode = true"
-          xmlns="http://www.w3.org/2000/svg" 
-          width="20" 
-          height="20" 
-          viewBox="0 0 24 24" 
-          fill="none" 
-          stroke="currentColor" 
-          stroke-width="1.5"
-          stroke-linecap="square" 
-          stroke-linejoin="miter"
-        >
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-        </svg>
+      <div class="toggle-group">
+        <div class="toggle-container">
+          <span class="toggle-label" :class="{ active: useDummyData }">Test</span>
+          <label class="square-switch">
+            <input type="checkbox"
+            :checked="!useDummyData" 
+            @change="toggleDataSource"
+            >
+            <span class="square-slider"></span>
+          </label>
+          <span class="toggle-label" :class="{ active: !useDummyData }">API</span>
+        </div>
+
+        <div class="toggle-container">
+          <!-- Sun icon SVG - clickable -->
+          <svg 
+            class="toggle-icon" 
+            :class="{'active': !darkMode}"
+            @click="darkMode = false"
+            xmlns="http://www.w3.org/2000/svg" 
+            width="20" 
+            height="20" 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            stroke-width="1.5" 
+            stroke-linecap="square" 
+            stroke-linejoin="miter"
+          >
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <label class="square-switch">
+            <input type="checkbox" v-model="darkMode">
+            <span class="square-slider"></span>
+          </label>
+          <!-- Moon icon SVG - clickable -->
+          <svg 
+            class="toggle-icon" 
+            :class="{'active': darkMode}"
+            @click="darkMode = true"
+            xmlns="http://www.w3.org/2000/svg" 
+            width="20" 
+            height="20" 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            stroke-width="1.5"
+            stroke-linecap="square" 
+            stroke-linejoin="miter"
+          >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </div>
       </div>
     </div>
     
@@ -224,6 +238,7 @@
           <div v-if="isChartWidgetWithData(widget)" class="chart-container">
             <p-chart 
             :chart-data="widget.chartData" 
+            :articles="widget.articles" 
             :dark-mode="darkMode" 
             @data-point-click="showArticlesWidget($event, widget)"
             />
@@ -293,6 +308,8 @@ import { ChartWidget } from '../models/ChartWidget';
 import { ArticleWidget } from '../models/ArticleWidget';
 import { ArticleSummaryWidget } from '../models/ArticleSummaryWidget';
 import { WidgetFactory } from '../models/WidgetFactory';
+import axios from 'axios';
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'api';
 import { Chart } from 'chart.js';
 import { defineAsyncComponent } from 'vue';
 
@@ -305,6 +322,7 @@ export default {
   data() {
     return {
       darkMode: false,
+      useDummyData: true, // Default to dummy data
       widgets: [],
       isDragging: false,
       isResizing: false,
@@ -362,6 +380,13 @@ export default {
     this.cleanupFlatpickr();
   },
   methods: {
+
+    // Add toggle method
+    toggleDataSource() {
+      this.useDummyData = !this.useDummyData;
+      this.saveToLocalStorage();
+    },
+    
     // Add a dedicated cleanup method
     cleanupFlatpickr() {
       // Remove any stray calendar elements
@@ -464,6 +489,7 @@ export default {
         
         localStorage.setItem('dashboardState', JSON.stringify(storageData));
         localStorage.setItem('dashboardDarkMode', this.darkMode);
+        localStorage.setItem('dashboardUseDummyData', this.useDummyData);
       } catch (error) {
         console.error('Error saving dashboard state:', error);
       }
@@ -478,6 +504,11 @@ export default {
           this.darkMode = savedDarkMode === 'true';
         } else {
           this.darkMode = true;
+        }
+        
+        const savedUseDummyData = localStorage.getItem('dashboardUseDummyData');
+        if (savedUseDummyData !== null) {
+          this.useDummyData = savedUseDummyData === 'true';
         }
         
         // Load dashboard state
@@ -732,10 +763,14 @@ export default {
     },
 
     formatDate(date) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
+      const year = date.getUTCFullYear();
+      const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(date.getUTCDate()).padStart(2, '0');
       return `${year}-${month}-${day}`;
+      // const year = date.getFullYear();
+      // const month = String(date.getMonth() + 1).padStart(2, '0');
+      // const day = String(date.getDate()).padStart(2, '0');
+      // return `${year}-${month}-${day}`;
     },
 
 // Update widget creation
@@ -835,162 +870,356 @@ export default {
       // Remove any existing article widgets associated with this chart widget
       this.removeAssociatedArticleWidgets(widget.id);
       
-      // Simulated API call with data for the chart
-      setTimeout(() => {
-        try {
-          // Generate dates and data points based on the interval
-          const startDate = new Date(widget.startDate);
-          const endDate = new Date(widget.endDate);
-          const interval = parseInt(widget.dayInterval, 10) || 1;
-          const msPerDay = 86400000;
+      if (this.useDummyData) {
+        // Simulated API call with data for the chart
+        setTimeout(() => {
+          try {
+            // Generate dates and data points based on the interval
+            const startDate = new Date(widget.startDate);
+            const endDate = new Date(widget.endDate);
+            const interval = parseInt(widget.dayInterval, 10) || 1;
+            const msPerDay = 86400000;
 
-          // Calculate number of days between dates
-          const daysDifference = Math.floor((endDate - startDate) / msPerDay) + 1;
-          const totalPoints = Math.ceil(daysDifference / interval);
-          
-          const labels = [];
-          const data = [];
-          const articles = []; // Array to store article titles for each data point
-          
-          // Sample article titles based on the search query
-          const articleTitles = [
-            `New research on ${widget.query} published`,
-            `Understanding ${widget.query}: A comprehensive guide`,
-            `${widget.query} - Historical perspective`,
-            `Trends in ${widget.query} analysis`,
-            `${widget.query}: Future predictions`,
-            `How ${widget.query} impacts modern science`,
-            `Critical analysis of ${widget.query}`,
-            `${widget.query} in context: A case study`,
-            `Revolutionary approach to ${widget.query}`,
-            `${widget.query} explained simply`
-          ];
-          
-          // Generate data for each date point
-          let currentDate = new Date(startDate);
-          let value = Math.random() * 0.5; // Starting value
-          
-          for (let i = 0; i < totalPoints; i++) {
-            // Format date for label
-            const month = currentDate.toLocaleString('default', { month: 'short' });
-            const day = currentDate.getDate();
-            labels.push(`${month} ${day}`);
+            // Calculate number of days between dates
+            const daysDifference = Math.floor((endDate - startDate) / msPerDay) + 1;
+            const totalPoints = Math.ceil(daysDifference / interval);
             
-            // Generate data point
-            value += (Math.random() - 0.5) * 0.1;
-            value = Math.max(0, Math.min(1, value));
-            data.push(value);
+            const labels = [];
+            const data = [];
+            const max = [];
+            const min = [];
+            const articles = []; // Array to store article titles for each data point
+            
+            // Sample article titles based on the search query
+            const articleTitles = [
+              `New research on ${widget.query} published`,
+              `Understanding ${widget.query}: A comprehensive guide`,
+              `${widget.query} - Historical perspective`,
+              `Trends in ${widget.query} analysis`,
+              `${widget.query}: Future predictions`,
+              `How ${widget.query} impacts modern science`,
+              `Critical analysis of ${widget.query}`,
+              `${widget.query} in context: A case study`,
+              `Revolutionary approach to ${widget.query}`,
+              `${widget.query} explained simply`
+            ];
+            
+            // Generate data for each date point
+            let currentDate = new Date(startDate);
+            let value = Math.random() * 0.5; // Starting value
+            
+            for (let i = 0; i < totalPoints; i++) {
+              // Format date for label
+              const month = currentDate.toLocaleString('default', { month: 'short' });
+              const day = currentDate.getDate();
+              labels.push(`${month} ${day}`);
+              
+              // Generate data point
+              value += (Math.random() - 0.5) * 0.1;
+              value = Math.max(0, Math.min(1, value));
+              data.push(value);
+              max.push(value + Math.abs(Math.random() * 0.05));
+              min.push(value - Math.abs(Math.random() * 0.05));
 
-            // Generate random number of articles (1-5) for this data point
-            const articleCount = Math.floor(Math.random() * 5) + 1;
-            const dataPointArticles = [];
-            
-            // Select random article titles from the list
-            for (let j = 0; j < articleCount; j++) {
-              const randomIndex = Math.floor(Math.random() * articleTitles.length);
-              const title = articleTitles[randomIndex];
+              // Generate random number of articles (1-5) for this data point
+              const articleCount = Math.floor(Math.random() * 5) + 1;
+              const dataPointArticles = [];
               
-              // Create random publish date around current date (±2 days)
-              const pubDate = new Date(currentDate);
-              pubDate.setDate(pubDate.getDate() + Math.floor(Math.random() * 5) - 2);
+              // Select random article titles from the list
+              for (let j = 0; j < articleCount; j++) {
+                const randomIndex = Math.floor(Math.random() * articleTitles.length);
+                const title = articleTitles[randomIndex];
+                
+                // Create random publish date around current date (±2 days)
+                const pubDate = new Date(currentDate);
+                pubDate.setDate(pubDate.getDate() + Math.floor(Math.random() * 5) - 2);
+                
+                // Format the date as YYYY-MM-DD
+                const pubDateFormatted = pubDate.toISOString().split('T')[0];
+                
+                dataPointArticles.push({
+                  title: title,
+                  publishDate: pubDateFormatted,
+                  url: `https://example.com/article/${i}-${j}`,
+                  newsId: `NEWS-${i}${j}-${Math.floor(Math.random() * 10000)}`,
+                  summary: `This is a summary of the article about ${widget.query}. It discusses important points related to the topic and provides valuable insights.`
+                });
+              }
               
-              // Format the date as YYYY-MM-DD
-              const pubDateFormatted = pubDate.toISOString().split('T')[0];
+              articles.push(dataPointArticles);
               
-              dataPointArticles.push({
-                title: title,
-                publishDate: pubDateFormatted,
-                url: `https://example.com/article/${i}-${j}`,
-                newsId: `NEWS-${i}${j}-${Math.floor(Math.random() * 10000)}`,
-                summary: `This is a summary of the article about ${widget.query}. It discusses important points related to the topic and provides valuable insights.`
-              });
+              // Add days based on interval
+              currentDate.setDate(currentDate.getDate() + interval);
             }
             
-            articles.push(dataPointArticles);
+            // Create chart data object
+            widget.chartData = {
+              labels: labels,
+              datasets: [{
+                label: "mean",
+                data: data,
+                borderWidth: 1,
+                fill: false,
+                tension: 0.4,
+                order: 1,
+              },
+              {
+                label: "max",
+                data: max,
+                borderWidth: 1,
+                pointRadius: 0,
+                tension: 0.4,
+                fill: '+1',
+                order: 0,
+              },
+              {
+                label: "min",
+                data: min,
+                borderWidth: 1,
+                pointRadius: 0,
+                tension: 0.4,
+                fill: false,
+                order: 0,
+              }
+            ]
+            };
+            widget.articles = articles;
             
-            // Add days based on interval
-            currentDate.setDate(currentDate.getDate() + interval);
+          } catch (error) {
+            console.error("Error creating chart data:", error); 
+            // Update fallback data to use the new article format
+            widget.chartData = {
+              labels: ['Jan 1', 'Jan 2', 'Jan 3', 'Jan 4', 'Jan 5'],
+              datasets: [{
+                label: "mean",
+                data: [0.5, 0.6, 0.4, 0.7, 0.5],
+                backgroundColor: 'rgba(0, 0, 0, 0)',
+                borderWidth: 1
+              }]
+            };
+            widget.articles = [
+                [
+                  {
+                    title: `Article about ${widget.query} on Jan 1`,
+                    publishDate: "2023-01-01",
+                    url: "https://example.com/article/1",
+                    newsId: "NEWS-001",
+                    summary: `Summary about ${widget.query} from Jan 1.`
+                  }
+                ],
+                [
+                  {
+                    title: `Article about ${widget.query} on Jan 2`,
+                    publishDate: "2023-01-02", 
+                    url: "https://example.com/article/2",
+                    newsId: "NEWS-002",
+                    summary: `Summary about ${widget.query} from Jan 2.`
+                  }
+                ],
+                [
+                  {
+                    title: `Article about ${widget.query} on Jan 3`,
+                    publishDate: "2023-01-03",
+                    url: "https://example.com/article/3",
+                    newsId: "NEWS-003",
+                    summary: `Summary about ${widget.query} from Jan 3.`
+                  }
+                ],
+                [
+                  {
+                    title: `Article about ${widget.query} on Jan 4`,
+                    publishDate: "2023-01-04",
+                    url: "https://example.com/article/4",
+                    newsId: "NEWS-004",
+                    summary: `Summary about ${widget.query} from Jan 4.`
+                  }
+                ],
+                [
+                  {
+                    title: `Article about ${widget.query} on Jan 5`,
+                    publishDate: "2023-01-05",
+                    url: "https://example.com/article/5",
+                    newsId: "NEWS-005",
+                    summary: `Summary about ${widget.query} from Jan 5.`
+                  }
+                ]
+              ];
           }
           
-          // Create chart data object
-          widget.chartData = {
-            labels: labels,
-            datasets: [{
-              label: widget.query,
-              data: data,
-              backgroundColor: 'rgba(0, 0, 0, 0)',
-              borderWidth: 1,
-            }],
-            articles: articles // Add articles directly to chartData for serialization
-          };
-          
-        } catch (error) {
-          console.error("Error creating chart data:", error); 
-          // Update fallback data to use the new article format
-          widget.chartData = {
-            labels: ['Jan 1', 'Jan 2', 'Jan 3', 'Jan 4', 'Jan 5'],
-            datasets: [{
-              label: widget.query,
-              data: [0.5, 0.6, 0.4, 0.7, 0.5],
-              backgroundColor: 'rgba(0, 0, 0, 0)',
-              borderWidth: 1
-            }],
-            articles: [
-              [
-                {
-                  title: `Article about ${widget.query} on Jan 1`,
-                  publishDate: "2023-01-01",
-                  url: "https://example.com/article/1",
-                  newsId: "NEWS-001",
-                  summary: `Summary about ${widget.query} from Jan 1.`
-                }
-              ],
-              [
-                {
-                  title: `Article about ${widget.query} on Jan 2`,
-                  publishDate: "2023-01-02", 
-                  url: "https://example.com/article/2",
-                  newsId: "NEWS-002",
-                  summary: `Summary about ${widget.query} from Jan 2.`
-                }
-              ],
-              [
-                {
-                  title: `Article about ${widget.query} on Jan 3`,
-                  publishDate: "2023-01-03",
-                  url: "https://example.com/article/3",
-                  newsId: "NEWS-003",
-                  summary: `Summary about ${widget.query} from Jan 3.`
-                }
-              ],
-              [
-                {
-                  title: `Article about ${widget.query} on Jan 4`,
-                  publishDate: "2023-01-04",
-                  url: "https://example.com/article/4",
-                  newsId: "NEWS-004",
-                  summary: `Summary about ${widget.query} from Jan 4.`
-                }
-              ],
-              [
-                {
-                  title: `Article about ${widget.query} on Jan 5`,
-                  publishDate: "2023-01-05",
-                  url: "https://example.com/article/5",
-                  newsId: "NEWS-005",
-                  summary: `Summary about ${widget.query} from Jan 5.`
-                }
-              ]
-            ]
-          };
-        }
-        
-        // Turn off loading state
-        widget.isLoading = false;
-        this.saveToLocalStorage(); // Save to localStorage once data is ready
-      }, 1000);
+          // Turn off loading state
+          widget.isLoading = false;
+          this.saveToLocalStorage(); // Save to localStorage once data is ready
+        }, 1000);
+      } else {
+        // Use real API
+        this.fetchForecast(widget)
+          .then(() => {
+            widget.isLoading = false;
+            this.saveToLocalStorage();
+          })
+          .catch((error) => {
+            console.error('Error fetching real data:', error);
+            widget.isLoading = false;
+            // Show error state in widget
+            widget.errorMessage = "API request failed. Try again or switch to test data.";
+            this.saveToLocalStorage();
+          });
+      }
     },
 
+    async _fetchForecastApi(query, startDate, endDate) {
+
+      try {
+        const response = await axios.post(`${baseURL}/forecastv2`, {
+          query: query,
+          start_date: startDate,
+          end_date: endDate
+        });
+        
+        console.log('Server response:', response.data);
+        return response.data;
+        // return response.data.forecast;
+      } catch (error) {
+        console.error('Error fetching forecast data:', error);
+        throw error; // Rethrow to allow proper error handling by caller
+      }
+      // return self.extractPercentage(answer);
+    },
+
+    extractPercentage(answer) {
+      const result = answer.match(/Yes: ([0-9]+)%, No: ([0-9]+)%/);
+      if (result && result.length > 1) {
+        return parseInt(result[1], 10) / 100.0;
+      }
+      return answer; // Return original if no match
+    },
+
+    computeChartData(timeline) {
+      const labels = [];
+      const means = [];
+      const upper_bounds = [];
+      const lower_bounds = [];
+      for (let i = 0; i < timeline.length; i++) {
+        labels.push(timeline[i].date);
+      }
+      for (let i = 0; i < timeline.length; i++) {
+        // Handle the case where results might be empty
+        if (timeline[i].results && timeline[i].results.length > 0) {
+          const results = timeline[i].results;
+          
+          // Calculate mean
+          const sum = results.reduce((acc, val) => acc + val, 0);
+          const mean = sum / results.length;
+          const max = results.reduce((acc, val) => Math.max(acc, val), 0.0);
+          const min = results.reduce((acc, val) => Math.min(acc, val), 1.0);
+          means.push(mean);
+          upper_bounds.push(max);
+          lower_bounds.push(min);
+        } else {
+          means.push(0);
+          upper_bounds.push(0);
+          lower_bounds.push(0);
+        }
+      }
+      // Format the data for the chart (format depends on API response)
+      const chartData = {
+        labels: labels,
+        datasets: [{
+          label: "mean",
+          data: means,
+          borderWidth: 1,
+          tension: 0.4,
+          fill: false,
+          order: 1
+        },
+        {
+          label: "max",
+          data: upper_bounds,
+          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          borderWidth: 1,
+          pointRadius: 0,
+          fill: '+1',
+          tension: 0.4,
+          order: 0
+        },
+        {
+          label: "min",
+          data: lower_bounds,
+          backgroundColor: 'rgba(0, 0, 0, 0)',
+          borderWidth: 1,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.4,
+          order: 0
+        }],
+      };
+      return chartData;
+    },
+
+    // Add method for real API calls
+    async fetchForecast(widget) {      
+      try {
+        // Calculate the number of intervals
+        const query = widget.query;
+        const startDate = widget.startDate;
+        const endDate = widget.endDate;
+        const _startDate = new Date(startDate);
+        const _endDate = new Date(endDate);
+        const _queryStartDate = new Date(startDate);
+        _queryStartDate.setDate(_queryStartDate.getDate() - 10);
+        const queryStartDate = this.formatDate(_queryStartDate);
+        const interval = widget.dayInterval;
+        const msPerDay = 86400000;
+        const numRuns = 3;
+
+        // Calculate number of days between dates (inclusive)
+        const daysDifference = Math.floor((_endDate - _startDate) / msPerDay) + 1;
+        const intervals = Math.ceil(daysDifference / interval);
+        // const currentQueryIndex = queryStore.queries.length - 1;
+        var currentDate = new Date(_startDate);
+        const timeline = [];
+        const articles = [];
+        widget.articles = articles;
+
+        // Loop through each interval
+        for (let i = 0; i < intervals; i++) {
+          // const currentDate = new Date(startDate);
+          const formattedDate = this.formatDate(currentDate);
+          
+          // Create array of promises for parallel execution
+          const runPromises = Array(numRuns).fill()
+            .map(() => this._fetchForecastApi(query, queryStartDate, formattedDate));
+          
+          try {
+            // Wait for all promises to resolve
+            const results = await Promise.all(runPromises);
+            
+            // Update store with new timeline data
+            timeline.push({
+              date: formattedDate,
+              results: results.map((r) => this.extractPercentage(r.forecast))
+            });
+            console.log('search_results:', results[0].search_result.results);
+            articles.push(results[0].search_result.results);
+            widget.chartData = this.computeChartData(timeline, results.search_results);
+            console.log(`Timeline updated for ${formattedDate}:`, results);
+            if (widget.isLoading){
+              widget.isLoading = false;
+            }
+          } catch (err) {
+            console.error(`Error processing date ${formattedDate}:`, err);
+          }
+          // Increment day
+          currentDate.setDate(currentDate.getDate() + 1);
+        }
+        this.saveToLocalStorage();
+
+        // return data;
+      } catch (error) {
+        console.error('Error fetching data from API:', error);
+        throw error;
+      }
+    },
     // Add this new method to handle the blur event
     handleSearchBlur(event, widget) {
       // Check if the related target (the element receiving focus) is within the settings panel
@@ -1205,6 +1434,7 @@ export default {
       // Remove each widget from the array
       articleWidgetsToRemove.forEach(widget => {
         const index = this.widgets.findIndex(w => w.id === widget.id);
+        this.removeAssociatedSummaryWidgets(widget.id);
         if (index !== -1) {
           this.widgets.splice(index, 1);
         }
@@ -1529,10 +1759,20 @@ input[type="text"] {
 }
 
 /* Theme toggle */
-.theme-toggle {
+.toggle-group {
   display: flex;
   align-items: center;
   margin-left: auto;
+}
+
+.toggle-container {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.toggle-label {
+  margin: 0 8px;
 }
 
 /* Enhanced toggle icons */
@@ -1542,8 +1782,8 @@ input[type="text"] {
   cursor: pointer;
   opacity: 0.5;
   transition: opacity 0.2s, transform 0.2s;
-  width: calc(6 * var(--base-unit));
-  height: calc(6 * var(--base-unit));
+  width: calc(5 * var(--base-unit));
+  height: calc(5 * var(--base-unit));
 }
 
 .toggle-icon:hover {
@@ -1601,13 +1841,14 @@ input[type="text"] {
   transition: none;
 }
 
-input:checked + .square-slider {
-  background-color: var(--accent-color); /* Medium grey background when checked */
-}
+/* Medium grey background when checked */
+/* .dark-mode .square-slider {
+  background-color: var(--accent-color); 
+} */
 
 input:checked + .square-slider:before {
   transform: translateX(calc(3 * var(--base-unit)));
-  background-color: #ffffff; /* White slider handle when checked */
+  /* background-color: #ffffff; White slider handle when checked */
 }
 
 /* Widget windows */
@@ -2174,9 +2415,9 @@ input[type="number"] {
   background-color: var(--dark-accent-color);
 }
 
-.dark-mode input:checked + .square-slider:before {
+/* .dark-mode input:checked + .square-slider:before {
   background-color: var(--dark-text-color);
-}
+} */
 
 .dark-mode input[type="text"] {
   background-color: var(--dark-primary-bg);

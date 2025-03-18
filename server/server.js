@@ -8,7 +8,7 @@ const OpenAI = require('openai');
 const Anthropic = require('@anthropic-ai/sdk');
 
 console.log(`OpenAI API Key: ${process.env.OPENAI_API_KEY}`);
-const openai = new OpenAI({apiKey: process.env.OPENAI_API_KEY});
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 console.log(`Anthropic API Key: ${process.env.ANTHROPIC_API_KEY}`);
 const anthropic = new Anthropic({
 	apiKey: process.env.ANTHROPIC_API_KEY, // This is the default and can be omitted
@@ -22,7 +22,7 @@ function formatPrompt(question, articles) {
 		// Articles.forEach(item => console.log(item));
 		let article_snippets = '';
 		for (let i = 0; i < n_articles; i++) {
-			const d = new Date(Date.parse(articles[i].date_publish));
+			const d = new Date(Date.parse(articles[i].publishDate));
 			console.log(d);
 			const datestr = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 			article_snippets += `Article ${i} (${datestr}): ${articles[i].title}\n`;
@@ -58,8 +58,8 @@ async function runCompletion(system_prompt, usr_prompt) {
 	let completion = '';
 	if (provider === 'openai') {
 		completion = await openai.chat.completions.create({
-			messages: [{role: 'system', content: system_prompt},
-				{role: 'user', content: usr_prompt}],
+			messages: [{ role: 'system', content: system_prompt },
+			{ role: 'user', content: usr_prompt }],
 			model: 'gpt-4o-mini',
 		});
 		return completion.choices[0].message.content;
@@ -72,7 +72,7 @@ async function runCompletion(system_prompt, usr_prompt) {
 			system: system_prompt,
 			messages: [{
 				role: 'user',
-				content: [{type: 'text', text: usr_prompt}],
+				content: [{ type: 'text', text: usr_prompt }],
 			}],
 			model: 'claude-3-5-sonnet-20240620',
 		});
@@ -82,15 +82,19 @@ async function runCompletion(system_prompt, usr_prompt) {
 }
 
 // Search for news articles.
-async function runSearch(question, start_date, end_date) {
+async function runSearch(query, start_date, end_date) {
+	console.log('query:', query);
+	console.log('start_date:', start_date);
+	console.log('end_date:', end_date);
 	// Define the API endpoint and payload
 	const url = 'http://mengyer.ddns.net:22444/search'; // Replace with your API URL
 	const payload = {
-		query: question,
+		query: query,
 		start_date: start_date,
 		end_date: end_date,
 		top_k: 20,
 	};
+	console.log('Payload:', payload);
 
 	try {
 		const response = await axios.post(url, payload);
@@ -125,15 +129,15 @@ app.use(express.json());
 app.post('/api/forecast', async (request, res) => {
 	try {
 		// Extract the target API URL and parameters from the request body
-		const {question} = request.body;
+		const { query } = request.body;
 
 		// Make an API call to the specified URL with the given parameters
-		const {sys_prompt, usr_prompt} = formatPrompt(question);
+		const { sys_prompt, usr_prompt } = formatPrompt(query);
 		const response = await runCompletion(sys_prompt, usr_prompt);
 
 		// Console.log(response["choices"][0]["message"]);
 		// Return the response data back to the client
-		res.json({forecast: response});
+		res.json({ forecast: response });
 	} catch (error) {
 		// Handle errors and send an error message back to the client
 		res.status(500).json({
@@ -147,11 +151,11 @@ app.post('/api/forecast', async (request, res) => {
 app.post('/api/forecastv2', async (request, res) => {
 	try {
 		// Extract the target API URL and parameters from the request body
-		const {question, start_date, end_date} = request.body;
+		const { query, start_date, end_date } = request.body;
 
-		const searchResult = await runSearch(question, start_date, end_date);
+		const searchResult = await runSearch(query, start_date, end_date);
 		console.log(searchResult);
-		const {sys_prompt, usr_prompt} = formatPrompt(question, searchResult.results);
+		const { sys_prompt, usr_prompt } = formatPrompt(query, searchResult.results);
 
 		console.log(sys_prompt);
 		console.log(usr_prompt);
