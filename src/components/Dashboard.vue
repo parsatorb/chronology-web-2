@@ -309,7 +309,9 @@ import { ArticleWidget } from '../models/ArticleWidget';
 import { ArticleSummaryWidget } from '../models/ArticleSummaryWidget';
 import { WidgetFactory } from '../models/WidgetFactory';
 import axios from 'axios';
+// const baseURL = "https://chronology.azurewebsites.net/api";
 const baseURL = import.meta.env.VITE_API_BASE_URL || 'api';
+// console.log
 import { Chart } from 'chart.js';
 import { defineAsyncComponent } from 'vue';
 
