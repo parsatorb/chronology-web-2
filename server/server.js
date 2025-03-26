@@ -87,7 +87,9 @@ async function runSearch(query, start_date, end_date) {
 	console.log('start_date:', start_date);
 	console.log('end_date:', end_date);
 	// Define the API endpoint and payload
-	const url = 'http://mengyer.ddns.net:22444/search'; // Replace with your API URL
+	// const url = 'http://mengyer.ddns.net:22444/search'; // Replace with your API URL
+	// const url = 'http://mengyer.ddns.net:22444/searchv2'; // Replace with your API URL
+	const url = 'http://74.235.120.93:5001/search'
 	const payload = {
 		query: query,
 		start_date: start_date,

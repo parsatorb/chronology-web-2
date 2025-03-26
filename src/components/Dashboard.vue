@@ -254,7 +254,7 @@
                 :class="{'article-selected': isArticleSelected(article, widget)}"
                 @click="showArticleSummary(article, widget)"
               >
-                <div class="article-date">{{ article.publishDate }}</div>
+                <div class="article-date">{{ article.date }}</div>
                 <div class="article-title">{{ article.title }}</div>
               </div>
             </div>
@@ -266,14 +266,19 @@
 
           <div v-if="isArticleSummaryWidget(widget)" class="article-summary-container">
             <div class="article-summary-content">
-              <h3 class="summary-title">{{ widget.article.title }}</h3>
+              <h3 class="summary-title">
+                <a :href="widget.article.url" 
+                target="_blank" >
+                {{ widget.article.title }}
+              </a>
+              </h3>
               <div class="summary-meta">
-                <span class="summary-date">{{ widget.article.publishDate }}</span>
-                <span class="summary-source" v-if="widget.article.source">
-                  | {{ widget.article.source }}
+                <span class="summary-date">{{ widget.article.date }}</span>
+                <span class="summary-source" v-if="widget.article.source_domain">
+                  | {{ widget.article.source_domain }}
                 </span>
               </div>
-              <p class="summary-text">{{ widget.article.summary }}</p>
+              <p class="summary-text">{{ widget.article.text }}</p>
               <div class="summary-actions">
                 <a 
                   :href="widget.article.url" 
@@ -941,10 +946,10 @@ export default {
                 
                 dataPointArticles.push({
                   title: title,
-                  publishDate: pubDateFormatted,
+                  date: pubDateFormatted,
                   url: `https://example.com/article/${i}-${j}`,
-                  newsId: `NEWS-${i}${j}-${Math.floor(Math.random() * 10000)}`,
-                  summary: `This is a summary of the article about ${widget.query}. It discusses important points related to the topic and provides valuable insights.`
+                  id: `NEWS-${i}${j}-${Math.floor(Math.random() * 10000)}`,
+                  text: `This is a summary of the article about ${widget.query}. It discusses important points related to the topic and provides valuable insights.`
                 });
               }
               
@@ -1003,46 +1008,46 @@ export default {
                 [
                   {
                     title: `Article about ${widget.query} on Jan 1`,
-                    publishDate: "2023-01-01",
+                    date: "2023-01-01",
                     url: "https://example.com/article/1",
-                    newsId: "NEWS-001",
-                    summary: `Summary about ${widget.query} from Jan 1.`
+                    id: "NEWS-001",
+                    text: `Summary about ${widget.query} from Jan 1.`
                   }
                 ],
                 [
                   {
                     title: `Article about ${widget.query} on Jan 2`,
-                    publishDate: "2023-01-02", 
+                    date: "2023-01-02", 
                     url: "https://example.com/article/2",
-                    newsId: "NEWS-002",
-                    summary: `Summary about ${widget.query} from Jan 2.`
+                    id: "NEWS-002",
+                    text: `Summary about ${widget.query} from Jan 2.`
                   }
                 ],
                 [
                   {
                     title: `Article about ${widget.query} on Jan 3`,
-                    publishDate: "2023-01-03",
+                    date: "2023-01-03",
                     url: "https://example.com/article/3",
-                    newsId: "NEWS-003",
-                    summary: `Summary about ${widget.query} from Jan 3.`
+                    id: "NEWS-003",
+                    text: `Summary about ${widget.query} from Jan 3.`
                   }
                 ],
                 [
                   {
                     title: `Article about ${widget.query} on Jan 4`,
-                    publishDate: "2023-01-04",
+                    date: "2023-01-04",
                     url: "https://example.com/article/4",
-                    newsId: "NEWS-004",
-                    summary: `Summary about ${widget.query} from Jan 4.`
+                    id: "NEWS-004",
+                    text: `Summary about ${widget.query} from Jan 4.`
                   }
                 ],
                 [
                   {
                     title: `Article about ${widget.query} on Jan 5`,
-                    publishDate: "2023-01-05",
+                    date: "2023-01-05",
                     url: "https://example.com/article/5",
-                    newsId: "NEWS-005",
-                    summary: `Summary about ${widget.query} from Jan 5.`
+                    id: "NEWS-005",
+                    text: `Summary about ${widget.query} from Jan 5.`
                   }
                 ]
               ];
@@ -1167,9 +1172,8 @@ export default {
         const endDate = widget.endDate;
         const _startDate = new Date(startDate);
         const _endDate = new Date(endDate);
-        const _queryStartDate = new Date(startDate);
-        _queryStartDate.setDate(_queryStartDate.getDate() - 10);
-        const queryStartDate = this.formatDate(_queryStartDate);
+        var queryStartDate = new Date(startDate);
+        queryStartDate.setDate(queryStartDate.getDate() - 10);
         const interval = widget.dayInterval;
         const msPerDay = 86400000;
         const numRuns = 3;
@@ -1186,11 +1190,12 @@ export default {
         // Loop through each interval
         for (let i = 0; i < intervals; i++) {
           // const currentDate = new Date(startDate);
-          const formattedDate = this.formatDate(currentDate);
+          const fmtCurrentDate = this.formatDate(currentDate);
+          const fmtStartDate = this.formatDate(queryStartDate);
           
           // Create array of promises for parallel execution
           const runPromises = Array(numRuns).fill()
-            .map(() => this._fetchForecastApi(query, queryStartDate, formattedDate));
+            .map(() => this._fetchForecastApi(query, fmtStartDate, fmtCurrentDate));
           
           try {
             // Wait for all promises to resolve
@@ -1198,21 +1203,22 @@ export default {
             
             // Update store with new timeline data
             timeline.push({
-              date: formattedDate,
+              date: fmtCurrentDate,
               results: results.map((r) => this.extractPercentage(r.forecast))
             });
             console.log('search_results:', results[0].search_result.results);
             articles.push(results[0].search_result.results);
             widget.chartData = this.computeChartData(timeline, results.search_results);
-            console.log(`Timeline updated for ${formattedDate}:`, results);
+            console.log(`Timeline updated for ${fmtCurrentDate}:`, results);
             if (widget.isLoading){
               widget.isLoading = false;
             }
           } catch (err) {
-            console.error(`Error processing date ${formattedDate}:`, err);
+            console.error(`Error processing date ${fmtCurrentDate}:`, err);
           }
           // Increment day
-          currentDate.setDate(currentDate.getDate() + 1);
+          currentDate.setDate(currentDate.getDate() + interval);
+          queryStartDate.setDate(queryStartDate.getDate() + interval);
         }
         this.saveToLocalStorage();
 
