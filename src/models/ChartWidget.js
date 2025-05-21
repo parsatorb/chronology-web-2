@@ -1,3 +1,4 @@
+// A panel that shows a chart with data points and can click into articles.
 import { Widget } from './Widget';
 
 export class ChartWidget extends Widget {
@@ -41,16 +42,16 @@ export class ChartWidget extends Widget {
 
       // Sample article titles based on the search query
       const articleTitles = [
-        `New research on ${widget.query} published`,
-        `Understanding ${widget.query}: A comprehensive guide`,
-        `${widget.query} - Historical perspective`,
-        `Trends in ${widget.query} analysis`,
-        `${widget.query}: Future predictions`,
-        `How ${widget.query} impacts modern science`,
-        `Critical analysis of ${widget.query}`,
-        `${widget.query} in context: A case study`,
-        `Revolutionary approach to ${widget.query}`,
-        `${widget.query} explained simply`
+        `New research on ${this.query} published`,
+        `Understanding ${this.query}: A comprehensive guide`,
+        `${this.query} - Historical perspective`,
+        `Trends in ${this.query} analysis`,
+        `${this.query}: Future predictions`,
+        `How ${this.query} impacts modern science`,
+        `Critical analysis of ${this.query}`,
+        `${this.query} in context: A case study`,
+        `Revolutionary approach to ${this.query}`,
+        `${this.query} explained simply`
       ];
 
       // Generate data for each date point
@@ -88,7 +89,7 @@ export class ChartWidget extends Widget {
       this.chartData = {
         labels: labels,
         datasets: [{
-          label: widget.query,
+          label: this.query,
           data: data,
           backgroundColor: 'rgba(0, 0, 0, 0)',
           borderWidth: 1,

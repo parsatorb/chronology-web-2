@@ -22,7 +22,7 @@ function formatPrompt(question, articles) {
 		// Articles.forEach(item => console.log(item));
 		let article_snippets = '';
 		for (let i = 0; i < n_articles; i++) {
-			const d = new Date(Date.parse(articles[i].publishDate));
+			const d = new Date(Date.parse(articles[i].date));
 			console.log(d);
 			const datestr = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 			article_snippets += `Article ${i} (${datestr}): ${articles[i].title}\n`;

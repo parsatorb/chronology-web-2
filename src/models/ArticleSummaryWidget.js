@@ -1,3 +1,5 @@
+// A panel that shows article summary details.
+
 import { Widget } from './Widget';
 
 export class ArticleSummaryWidget extends Widget {

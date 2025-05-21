@@ -1,4 +1,4 @@
-import { Widget } from './Widget';
+// General widget factory for different typpes of widgets.
 import { ChartWidget } from './ChartWidget';
 import { ArticleWidget } from './ArticleWidget';
 import { ArticleSummaryWidget } from './ArticleSummaryWidget';
@@ -9,6 +9,7 @@ export class WidgetFactory {
 
     switch (data.type) {
       case 'ChartWidget':
+        // eslint-disable-next-line no-case-declarations
         const chartWidget = new ChartWidget(
           data.id, data.x, data.y, data.width, data.height, data.zIndex, data.query
         );
@@ -31,6 +32,7 @@ export class WidgetFactory {
           data.query, data.article, data.parentId
         );
 
+      // TODO: delete the legacy format.
       default:
         // For backward compatibility with old widget format
         if (data.isArticleWidget) {

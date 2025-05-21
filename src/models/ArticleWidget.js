@@ -1,3 +1,5 @@
+// A panel that shows a list of articles.
+
 import { Widget } from './Widget';
 
 export class ArticleWidget extends Widget {

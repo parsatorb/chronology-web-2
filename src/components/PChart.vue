@@ -31,7 +31,8 @@ export default {
   data() {
     return {
       chart: null,
-      updateInProgress: false // Add this flag
+      updateInProgress: false, // Flag to prevent multiple updates
+      chartId: `chart-${Date.now()}-${Math.random().toString(36).substr(2, 9)}` // Unique ID for this chart instance
     };
   },
   computed: {
@@ -100,14 +101,20 @@ export default {
       
       // Destroy and recreate the chart instead of updating
       if (this.chart) {
-        this.chart.destroy();
+        try {
+          this.chart.destroy();
+        } catch (err) {
+          console.error('Error destroying chart:', err);
+        }
         this.chart = null;
       }
       
-      // Create fresh chart with new data
-      this.$nextTick(() => {
-        this.createChart();
-      });
+      // Create fresh chart with new data after a short delay to ensure DOM is ready
+      setTimeout(() => {
+        this.$nextTick(() => {
+          this.createChart();
+        });
+      }, 50); // Small delay to ensure proper cleanup
     },
 
     getChartOptions() {
@@ -210,11 +217,28 @@ export default {
     createChart() {
       try {
         const canvas = this.$refs.canvas;
-        if (!canvas) return;
+        if (!canvas) {
+          console.warn('Canvas element not found, aborting chart creation');
+          return;
+        }
         
-        if (!this.chartData || !this.chartData.datasets) return;
+        if (!this.chartData || !this.chartData.datasets) {
+          console.warn('Chart data not available, aborting chart creation');
+          return;
+        }
         
-        console.log("Creating chart with colors:", this.chartColors);
+        // Check if we already have a chart instance
+        if (this.chart) {
+          console.warn('Chart instance already exists, destroying old instance first');
+          try {
+            this.chart.destroy();
+          } catch (err) {
+            console.error('Error destroying existing chart:', err);
+          }
+          this.chart = null;
+        }
+        
+        console.log(`Creating chart ${this.chartId} with colors:`, this.chartColors);
         
         // Make a deep copy of chart data
         const chartData = JSON.parse(JSON.stringify(this.chartData));
@@ -275,11 +299,10 @@ export default {
             });
           }
         };
-        // Clean up any existing chart
-        if (this.chart) {
-          this.chart.destroy();
-        }
+        // Clean up any existing chart instances on this canvas
+        Chart.getChart(canvas)?.destroy();
     
+        // Create new chart with unique ID
         this.chart = new Chart(ctx, {
           type: 'line',
           data: chartData,
@@ -292,30 +315,52 @@ export default {
     
     // Replace your updateChart method with this one
     updateChart() {
-      if (this.updateInProgress) return;
+      if (this.updateInProgress) {
+        console.warn(`Update already in progress for chart ${this.chartId}, skipping`);
+        return;
+      }
       
       try {
         this.updateInProgress = true;
-        this.recreateChart();
-        // this.safeUpdateChart(); // Use the safer approach
+        console.log(`Updating chart ${this.chartId}`);
+        // Use safeUpdateChart instead of recreateChart for better cleanup
+        this.safeUpdateChart();
       } catch (err) {
-        console.error('Error in chart update:', err);
+        console.error(`Error in chart update for ${this.chartId}:`, err);
       } finally {
-        this.updateInProgress = false;
+        // Set a timeout to reset the flag to prevent rapid consecutive updates
+        setTimeout(() => {
+          this.updateInProgress = false;
+        }, 100);
       }
     },
     
     // Complete chart recreation - use for theme changes
     recreateChart() {
-      // console.log("Recreating chart with new colors:", this.chartColors);
+      console.log(`Recreating chart ${this.chartId} with new colors:`, this.chartColors);
+      
+      // First, ensure any existing chart is properly destroyed
       if (this.chart) {
-        this.chart.destroy();
+        try {
+          this.chart.destroy();
+        } catch (err) {
+          console.error(`Error destroying chart ${this.chartId}:`, err);
+        }
         this.chart = null;
       }
       
-      this.$nextTick(() => {
-        this.createChart();
-      });
+      // Also check for any orphaned chart instances on this canvas
+      const canvas = this.$refs.canvas;
+      if (canvas) {
+        Chart.getChart(canvas)?.destroy();
+      }
+      
+      // Create a new chart after a short delay to ensure DOM is updated
+      setTimeout(() => {
+        this.$nextTick(() => {
+          this.createChart();
+        });
+      }, 50);
     },
   }
 };
