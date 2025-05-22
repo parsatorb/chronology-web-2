@@ -8,9 +8,11 @@
     "preview": "vite preview",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs --fix --ignore-path .gitignore",
     "dev:frontend": "vite",
-    "dev:backend": "node server/server.js",
-    "start": "node server/server.js",
-    "postinstall": "npm run build"
+    "dev:backend": "node server/index.js",
+    "start": "node server/index.js",
+    "cli": "node server/cli.js",
+    "postinstall": "npm run build",
+    "test": "jest"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",
@@ -38,8 +40,10 @@
     "concurrently": "^9.1.0",
     "eslint": "^8.57.0",
     "eslint-plugin-vue": "^9.23.0",
+    "jest": "^29.7.0",
     "openai": "^4.71.1",
     "postcss": "^8.4.47",
+    "supertest": "^7.1.1",
     "tailwindcss": "^3.4.14",
     "vite": "^5.3.1"
   }

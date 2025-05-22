@@ -1,0 +1,369 @@
+#!/usr/bin/env node
+
+/**
+ * Command-line interface for the server
+ */
+const readline = require('readline');
+require('dotenv').config();
+
+const { createLLMProvider } = require('./llm');
+const { createTools } = require('./tools');
+const { createAgent } = require('./agent');
+const config = require('./config/default');
+
+// Display environment variables for debugging
+console.log('Environment variables:');
+console.log('OPENAI_API_KEY:', process.env.OPENAI_API_KEY ? '✓ Set' : '✗ Not set');
+console.log('ANTHROPIC_API_KEY:', process.env.ANTHROPIC_API_KEY ? '✓ Set' : '✗ Not set');
+console.log('PORT:', process.env.PORT);
+
+// Create readline interface
+const rl = readline.createInterface({
+  input: process.stdin,
+  output: process.stdout
+});
+
+/**
+ * Parse date parameters from input
+ * @param {string} rawInput - The raw input string
+ * @param {number} daysAgo - Number of days ago for default start date
+ * @returns {Object} - Object containing parsed dates and question
+ */
+function parseDateParameters(rawInput, daysAgo = 20) {
+  // Get today's date and X days ago for default date range
+  const today = new Date();
+  const pastDate = new Date();
+  pastDate.setDate(today.getDate() - daysAgo);
+
+  // Format dates as YYYY-MM-DD
+  const formatDate = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const defaultEndDate = formatDate(today);
+  const defaultStartDate = formatDate(pastDate);
+
+  // Check if the input contains date parameters (look for YYYY-MM-DD pattern)
+  const dateRegex = /\d{4}-\d{2}-\d{2}/g;
+  const dates = rawInput.match(dateRegex);
+
+  let startDate, endDate, question;
+
+  if (dates && dates.length >= 2) {
+    // Extract the dates from the input
+    startDate = dates[0];
+    endDate = dates[1];
+
+    // Remove the dates from the query
+    question = rawInput.replace(startDate, '').replace(endDate, '').trim();
+    // Clean up any extra spaces
+    question = question.replace(/\s+/g, ' ');
+
+    return { startDate, endDate, question, usingDefaultDates: false };
+  } else {
+    // Use default dates
+    question = rawInput;
+    startDate = defaultStartDate;
+    endDate = defaultEndDate;
+
+    return { startDate, endDate, question, usingDefaultDates: true };
+  }
+}
+
+/**
+ * Handle forecast command
+ * @param {Object} context - The CLI context
+ * @param {string} question - The question to forecast
+ */
+async function handleForecast(context, question) {
+  console.log(`Making forecast: "${question}"`);
+
+  try {
+    const result = await context.agents.forecast.process(question);
+    console.log('\nForecast:');
+    console.log(result.forecast);
+  } catch (error) {
+    console.error('Error making forecast:', error);
+  }
+}
+
+/**
+ * Handle forecast with news command
+ * @param {Object} context - The CLI context
+ * @param {string} rawInput - The raw input without the command prefix
+ * @param {boolean} isSmart - Whether this is a smart forecast
+ */
+async function handleForecastWithNews(context, rawInput, isSmart = false) {
+  const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput);
+
+  const forecastType = isSmart ? 'smart forecast' : 'forecast';
+  const agent = isSmart ? context.agents.smartForecast : context.agents.forecast;
+
+  console.log(`Making ${forecastType} with news search: "${question}"`);
+  console.log(`Date range: ${startDate} to ${endDate}`);
+  console.log(usingDefaultDates ? '(Using default date range)' : '(Using provided date range)');
+
+  try {
+    // No need for special handling since we're using a unified LLM provider
+    const result = await agent.process(question, {
+      useNews: true,
+      startDate,
+      endDate
+    });
+
+    if (isSmart && result.searchQuery) {
+      console.log('\nGenerated search query:', result.searchQuery);
+    }
+
+    if (result.articles && result.articles.length > 0) {
+      console.log('\nRelevant articles:');
+      result.articles.forEach((article, index) => {
+        const date = new Date(Date.parse(article.date));
+        const dateStr = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+        const score = (isSmart && article.relevance_score) ? ` [Score: ${article.relevance_score.toFixed(1)}]` : '';
+        console.log(`${index + 1}. [${dateStr}]${score} ${article.title}`);
+      });
+    } else {
+      console.log('\nNo relevant articles found.');
+    }
+
+    console.log(`\n${isSmart ? 'Smart Forecast' : 'Forecast'}:`);
+    console.log(result.forecast);
+  } catch (error) {
+    console.error(`Error making ${forecastType}:`, error);
+  }
+}
+
+/**
+ * Handle rank news command
+ * @param {Object} context - The CLI context
+ * @param {string} rawInput - The raw input without the command prefix
+ */
+async function handleRankNews(context, rawInput) {
+  // Check for top_k parameter
+  let topK = 10; // Default value
+  const topKMatch = rawInput.match(/--top_k\s+(\d+)/);
+  if (topKMatch && topKMatch[1]) {
+    topK = parseInt(topKMatch[1], 10);
+    // Remove the top_k parameter from the input
+    rawInput = rawInput.replace(/--top_k\s+\d+/, '').trim();
+  }
+
+  // Check for remove_duplicates parameter
+  let removeDuplicates = true; // Default value
+  if (rawInput.includes('--no-duplicates')) {
+    removeDuplicates = false;
+    // Remove the parameter from the input
+    rawInput = rawInput.replace(/--no-duplicates/, '').trim();
+  }
+
+  // Parse the question and query - they should be in quotes
+  const quotedStrings = [];
+  let match;
+  const quoteRegex = /"([^"]*)"|'([^']*)'/g;
+
+  while ((match = quoteRegex.exec(rawInput)) !== null) {
+    quotedStrings.push(match[1] || match[2]);
+  }
+
+  // Check if we have at least a question and query
+  if (quotedStrings.length < 2) {
+    console.log('Error: Please provide both a question and a query in quotes.');
+    console.log('Example: rank-news "What\'s happening with climate change?" "climate change"');
+    return;
+  }
+
+  const question = quotedStrings[0];
+  const query = quotedStrings[1];
+
+  // Parse date parameters
+  const { startDate, endDate, usingDefaultDates } = parseDateParameters(rawInput, 10);
+
+  console.log(`Date range: ${startDate} to ${endDate}`);
+  console.log(usingDefaultDates ? '(Using default date range)' : '(Using provided date range)');
+  console.log(`Ranking news articles for question: "${question}"`);
+  console.log(`Search query: "${query}"`);
+  console.log(`Top results: ${topK}`);
+  console.log(`Remove duplicates: ${removeDuplicates ? 'Yes' : 'No'}`);
+
+  try {
+    // Use the news ranker tool from the context
+    const newsRanker = context.tools.news_ranker;
+
+    // Execute the tool with the provided parameters
+    const result = await newsRanker.execute({
+      question,
+      query,
+      start_date: startDate,
+      end_date: endDate,
+      top_k: topK,
+      remove_duplicates: removeDuplicates
+    });
+
+    // Display the results
+    console.log('\nRanked News Articles:');
+    console.log('=====================\n');
+
+    if (!result.articles || result.articles.length === 0) {
+      console.log('No articles found.');
+    } else {
+      result.articles.forEach((article, index) => {
+        console.log(`${index + 1}. [Score: ${article.relevance_score.toFixed(1)}] ${article.title}`);
+        console.log(`   Date: ${article.date || article.published_date || 'Unknown'}`);
+        console.log(`   URL: ${article.url || 'No URL available'}`);
+        console.log('');
+      });
+
+      console.log(`Total articles ranked: ${result.articles.length}`);
+    }
+  } catch (error) {
+    console.error('Error ranking news articles:', error);
+  }
+}
+
+/**
+ * Display help information
+ */
+function displayHelp() {
+  console.log('\nAvailable commands:');
+  console.log('  exit - Exit the CLI');
+  console.log('  help - Show this help message');
+  console.log('  forecast <question> - Make a forecast');
+  console.log('  forecast-news <question> [<start_date> <end_date>] - Make a forecast with news search');
+  console.log('  smart-forecast-news <question> [<start_date> <end_date>] - Make a smart forecast with news search');
+  console.log('    (If dates are omitted, defaults to 10 days ago until today)');
+  console.log('  rank-news <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
+  console.log('    (If dates are omitted, defaults to 10 days ago until today)');
+  console.log('    (Use --no-duplicates to keep duplicate article titles)');
+  console.log('');
+}
+
+/**
+ * Prompt the user for input
+ * @param {Object} context - The CLI context containing agents and other resources
+ */
+function promptUser(context) {
+  rl.question('> ', async (input) => {
+    if (input.toLowerCase() === 'exit') {
+      console.log('Goodbye!');
+      rl.close();
+      process.exit(0);
+    } else if (input.toLowerCase() === 'help') {
+      displayHelp();
+      promptUser(context);
+    } else if (input.toLowerCase().startsWith('forecast-news ')) {
+      await handleForecastWithNews(context, input.substring('forecast-news '.length));
+      promptUser(context);
+    } else if (input.toLowerCase().startsWith('smart-forecast-news ')) {
+      await handleForecastWithNews(context, input.substring('smart-forecast-news '.length), true);
+      promptUser(context);
+    } else if (input.toLowerCase().startsWith('rank-news ')) {
+      await handleRankNews(context, input.substring('rank-news '.length));
+      promptUser(context);
+    } else if (input.toLowerCase().startsWith('forecast ')) {
+      await handleForecast(context, input.substring('forecast '.length));
+      promptUser(context);
+    } else {
+      console.log('Unknown command. Type "help" for available commands.');
+      promptUser(context);
+    }
+  });
+}
+
+/**
+ * Initialize the CLI
+ */
+async function initCLI() {
+  console.log('Initializing CLI...');
+
+  // Initialize LLM provider
+  console.log(`Initializing LLM provider: ${config.llm.defaultProvider}`);
+  const llmProvider = await createLLMProvider(
+    config.llm.defaultProvider,
+    config.llm[config.llm.defaultProvider]
+  );
+
+  // Create a unified LLM config for all components
+  const llmConfig = {
+    apiKey: process.env[`${config.llm.defaultProvider.toUpperCase()}_API_KEY`],
+    ...config.llm[config.llm.defaultProvider]
+  };
+
+  // Initialize tools with the unified LLM provider
+  console.log('Initializing tools with unified LLM provider...');
+
+  // Override the tool configs to use the same LLM provider
+  const unifiedToolsConfig = { ...config.tools };
+
+  // Add LLM config to each tool that might need it
+  if (unifiedToolsConfig.news_ranker) {
+    unifiedToolsConfig.news_ranker = {
+      ...unifiedToolsConfig.news_ranker,
+      llmType: config.llm.defaultProvider,
+      llmConfig: llmConfig
+    };
+  }
+
+  const tools = await createTools(unifiedToolsConfig);
+  console.log(`Initialized tools: ${Object.keys(tools).join(', ')}`);
+
+  // Initialize agents with the unified LLM provider
+  console.log('Initializing forecast agents with unified LLM provider...');
+  const forecastAgent = await createAgent(
+    'forecast',
+    config.agent.forecast,
+    llmProvider,
+    tools
+  );
+
+  const smartForecastAgent = await createAgent(
+    'smart_forecast',
+    config.agent.smart_forecast,
+    llmProvider,
+    tools
+  );
+
+  // Create CLI context
+  const cliContext = {
+    agents: {
+      forecast: forecastAgent,
+      smartForecast: smartForecastAgent
+    },
+    tools: tools,
+    llmProvider: llmProvider,
+    llmConfig: llmConfig
+  };
+
+  console.log('\n=== Forecast CLI ===');
+  console.log('Type "exit" to quit');
+  console.log('Type "help" for available commands');
+  console.log('Type "forecast <question>" to make a forecast');
+  console.log('Type "forecast-news <question> [<start_date> <end_date>]" to make a forecast with news search');
+  console.log('Type "smart-forecast-news <question> [<start_date> <end_date>]" to make a smart forecast with news search');
+  console.log('  (If dates are omitted, defaults to 10 days ago until today)');
+  console.log('Type "rank-news <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates]" to rank news articles');
+  console.log('  (If dates are omitted, defaults to 10 days ago until today)');
+  console.log('Example: forecast Will it rain tomorrow?');
+  console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');
+  console.log('Example: smart-forecast-news Will SpaceX launch a rocket this month?');
+  console.log('Example: rank-news "What\'s happening with climate change?" "climate change" 2023-01-01 2023-12-31 --top_k 5');
+  console.log('Example: rank-news "What\'s happening with SpaceX?" "SpaceX rocket" --no-duplicates');
+  console.log('');
+
+  // Start the CLI loop with context
+  promptUser(cliContext);
+}
+
+// Start the CLI
+initCLI().catch(error => {
+  console.error('Error initializing CLI:', error);
+  process.exit(1);
+});
+
+// Export functions for testing
+module.exports = {
+  parseDateParameters
+};
