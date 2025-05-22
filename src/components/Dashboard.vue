@@ -1075,7 +1075,7 @@ export default {
     async _fetchForecastApi(query, startDate, endDate) {
 
       try {
-        const response = await axios.post(`${baseURL}/forecastv2`, {
+        const response = await axios.post(`${baseURL}/forecast/smart`, {
           query: query,
           start_date: startDate,
           end_date: endDate
