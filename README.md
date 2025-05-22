@@ -1,7 +1,6 @@
 # Chronology Web
 
 [![Tests](https://github.com/username/chronology-web/actions/workflows/test.yml/badge.svg)](https://github.com/username/chronology-web/actions/workflows/test.yml)
-[![codecov](https://codecov.io/gh/username/chronology-web/branch/main/graph/badge.svg)](https://codecov.io/gh/username/chronology-web)
 
 A Vue 3 application with an LLM agent server for forecasting and news analysis.
 
