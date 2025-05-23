@@ -3,8 +3,8 @@
 import { Widget } from './Widget';
 
 export class ArticleWidget extends Widget {
-  constructor(id, x, y, width, height, zIndex, query = '', sourceDataPoint, sourceValue, articles, parentId) {
-    super(id, x, y, width, height, zIndex, query);
+  constructor(id, x, y, width, height, zIndex, question = '', sourceDataPoint, sourceValue, articles, parentId) {
+    super(id, x, y, width, height, zIndex, question);
     this.sourceDataPoint = sourceDataPoint;
     this.sourceValue = sourceValue;
     this.articles = articles || [];

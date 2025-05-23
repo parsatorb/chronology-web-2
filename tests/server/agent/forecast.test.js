@@ -56,16 +56,17 @@ describe('ForecastAgent', () => {
   });
 
   describe('process', () => {
-    it('should process a query without news search', async () => {
+    it('should process a question without news search', async () => {
       const result = await forecastAgent.process('Will it rain tomorrow?', { useNews: false });
 
       expect(result.forecast).toBe('Test forecast');
       expect(result.articles).toBeNull();
+      expect(result.question).toBe('Will it rain tomorrow?');
       expect(forecastAgent.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(forecastAgent.addMemory).toHaveBeenCalled();
     });
 
-    it('should process a query with news search', async () => {
+    it('should process a question with news search', async () => {
       const result = await forecastAgent.process('Will it rain tomorrow?', {
         useNews: true,
         startDate: '2025-01-01',
@@ -74,6 +75,7 @@ describe('ForecastAgent', () => {
 
       expect(result.forecast).toBe('Test forecast');
       expect(result.articles).toHaveLength(2);
+      expect(result.question).toBe('Will it rain tomorrow?');
       expect(forecastAgent.executeTool).toHaveBeenCalledWith('news_search', expect.objectContaining({
         query: 'Will it rain tomorrow?',
         start_date: '2025-01-01',
@@ -94,6 +96,7 @@ describe('ForecastAgent', () => {
 
       expect(result.forecast).toBe('Test forecast');
       expect(result.articles).toBeNull();
+      expect(result.question).toBe('Will it rain tomorrow?');
       expect(forecastAgent.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(forecastAgent.addMemory).toHaveBeenCalled();
     });

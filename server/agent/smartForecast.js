@@ -70,33 +70,33 @@ Search Query:`;
   }
 
   /**
-   * Process a forecasting query with enhanced search capabilities
-   * @param {string} query - The forecasting query
+   * Process a forecasting question with enhanced search capabilities
+   * @param {string} question - The forecasting question
    * @param {Object} options - Additional options for processing
    * @param {boolean} options.useNews - Whether to use news search for context
    * @param {string} options.startDate - Start date for news search (YYYY-MM-DD)
    * @param {string} options.endDate - End date for news search (YYYY-MM-DD)
    * @returns {Promise<Object>} - The forecast result
    */
-  async process(query, options = {}) {
-    console.log(`Processing smart forecast query: ${query}`);
+  async process(question, options = {}) {
+    console.log(`Processing smart forecast question: ${question}`);
 
     let articles = null;
-    let searchQuery = query;
+    let query = question;
 
     // Use news search if requested
     if (options.useNews) {
       try {
         // Generate a better search query using LLM
-        searchQuery = await this.generateSearchQuery(query);
-        console.log(`Using generated search query: ${searchQuery}`);
+        query = await this.generateSearchQuery(question);
+        console.log(`Using generated search query: ${query}`);
 
         // Use the news ranker tool if available
         if (this.tools.news_ranker) {
           console.log('Using news ranker for search...');
           const rankerResult = await this.executeTool('news_ranker', {
-            question: query,
-            query: searchQuery,
+            question: question,
+            query: query,
             start_date: options.startDate,
             end_date: options.endDate,
             top_k: options.topK || 10,
@@ -110,7 +110,7 @@ Search Query:`;
         else if (this.tools.news_search) {
           console.log('News ranker not available, falling back to regular search...');
           const newsResult = await this.executeTool('news_search', {
-            query: searchQuery,
+            query: query,
             start_date: options.startDate,
             end_date: options.endDate,
             top_k: options.topK || 20
@@ -125,7 +125,7 @@ Search Query:`;
     }
 
     // Format the prompt
-    const { systemPrompt, userPrompt } = this.formatPrompt(query, articles);
+    const { systemPrompt, userPrompt } = this.formatPrompt(question, articles);
 
     // Generate the forecast
     console.log('Generating forecast...');
@@ -134,8 +134,8 @@ Search Query:`;
     // Add to memory
     this.addMemory({
       type: 'smart_forecast',
+      question,
       query,
-      searchQuery,
       forecast,
       articles: articles ? articles.map(a => ({
         title: a.title,
@@ -147,7 +147,8 @@ Search Query:`;
     return {
       forecast,
       articles,
-      searchQuery
+      question,
+      query
     };
   }
 }

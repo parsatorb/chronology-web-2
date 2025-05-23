@@ -23,17 +23,18 @@ function initForecastRouter(agent) {
    */
   router.post('/', async (req, res) => {
     try {
-      const { query } = req.body;
+      const { question } = req.body;
 
-      if (!query) {
+      if (!question) {
         return res.status(400).json({
-          error: 'Query is required'
+          error: 'Question is required'
         });
       }
 
-      const result = await agent.process(query);
+      const result = await agent.process(question);
 
       res.json({
+        question: question,
         forecast: result.forecast
       });
     } catch (error) {
@@ -51,11 +52,11 @@ function initForecastRouter(agent) {
    */
   router.post('/v2', async (req, res) => {
     try {
-      const { query, start_date, end_date } = req.body;
+      const { question, start_date, end_date } = req.body;
 
-      if (!query) {
+      if (!question) {
         return res.status(400).json({
-          error: 'Query is required'
+          error: 'Question is required'
         });
       }
 
@@ -82,13 +83,14 @@ function initForecastRouter(agent) {
       // Log date range being used
       console.log(`Using date range: ${startDate} to ${endDate} ${!start_date || !end_date ? '(using defaults)' : ''}`);
 
-      const result = await agent.process(query, {
+      const result = await agent.process(question, {
         useNews: true,
         startDate,
         endDate
       });
 
       res.json({
+        question: question,
         forecast: result.forecast,
         search_result: {
           results: result.articles || []
@@ -117,11 +119,11 @@ function initForecastRouter(agent) {
         });
       }
 
-      const { query, start_date, end_date } = req.body;
+      const { question, start_date, end_date } = req.body;
 
-      if (!query) {
+      if (!question) {
         return res.status(400).json({
-          error: 'Query is required'
+          error: 'Question is required'
         });
       }
 
@@ -148,15 +150,16 @@ function initForecastRouter(agent) {
       // Log date range being used
       console.log(`Using date range: ${startDate} to ${endDate} ${!start_date || !end_date ? '(using defaults)' : ''}`);
 
-      const result = await smartAgent.process(query, {
+      const result = await smartAgent.process(question, {
         useNews: true,
         startDate,
         endDate
       });
 
       res.json({
+        question: question,
         forecast: result.forecast,
-        search_query: result.searchQuery,
+        search_query: result.query,
         search_result: {
           results: result.articles || []
         }

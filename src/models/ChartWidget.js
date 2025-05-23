@@ -2,8 +2,8 @@
 import { Widget } from './Widget';
 
 export class ChartWidget extends Widget {
-  constructor(id, x, y, width, height, zIndex, query = '') {
-    super(id, x, y, width, height, zIndex, query);
+  constructor(id, x, y, width, height, zIndex, question = '') {
+    super(id, x, y, width, height, zIndex, question);
     this.chartData = null;
     this.articles = null;
     this.startDate = null;
@@ -40,18 +40,18 @@ export class ChartWidget extends Widget {
       const data = [];
       const articles = []; // Array to store article titles for each data point
 
-      // Sample article titles based on the search query
+      // Sample article titles based on the search question
       const articleTitles = [
-        `New research on ${this.query} published`,
-        `Understanding ${this.query}: A comprehensive guide`,
-        `${this.query} - Historical perspective`,
-        `Trends in ${this.query} analysis`,
-        `${this.query}: Future predictions`,
-        `How ${this.query} impacts modern science`,
-        `Critical analysis of ${this.query}`,
-        `${this.query} in context: A case study`,
-        `Revolutionary approach to ${this.query}`,
-        `${this.query} explained simply`
+        `New research on ${this.question} published`,
+        `Understanding ${this.question}: A comprehensive guide`,
+        `${this.question} - Historical perspective`,
+        `Trends in ${this.question} analysis`,
+        `${this.question}: Future predictions`,
+        `How ${this.question} impacts modern science`,
+        `Critical analysis of ${this.question}`,
+        `${this.question} in context: A case study`,
+        `Revolutionary approach to ${this.question}`,
+        `${this.question} explained simply`
       ];
 
       // Generate data for each date point
@@ -89,7 +89,7 @@ export class ChartWidget extends Widget {
       this.chartData = {
         labels: labels,
         datasets: [{
-          label: this.query,
+          label: this.question,
           data: data,
           backgroundColor: 'rgba(0, 0, 0, 0)',
           borderWidth: 1,
@@ -103,17 +103,17 @@ export class ChartWidget extends Widget {
       this.chartData = {
         labels: ['Jan 1', 'Jan 2', 'Jan 3', 'Jan 4', 'Jan 5'],
         datasets: [{
-          label: this.query,
+          label: this.question,
           data: [0.5, 0.6, 0.4, 0.7, 0.5],
           backgroundColor: 'rgba(0, 0, 0, 0)',
           borderWidth: 1
         }],
         articles: [
-          [`Article about ${this.query} on Jan 1`],
-          [`Article about ${this.query} on Jan 2`],
-          [`Article about ${this.query} on Jan 3`],
-          [`Article about ${this.query} on Jan 4`],
-          [`Article about ${this.query} on Jan 5`]
+          [`Article about ${this.question} on Jan 1`],
+          [`Article about ${this.question} on Jan 2`],
+          [`Article about ${this.question} on Jan 3`],
+          [`Article about ${this.question} on Jan 4`],
+          [`Article about ${this.question} on Jan 5`]
         ]
       };
     }

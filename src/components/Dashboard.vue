@@ -130,9 +130,9 @@
               {{ widget.article.title }}
             </template>
             <template v-else>
-              {{ widget.query ? widget.query : 'Chart ' + widget.id }}
+              {{ widget.question ? widget.question : 'Chart ' + widget.id }}
             </template>
-            <!-- {{ widget.query ? widget.query : 'Chart ' + widget.id }} -->
+            <!-- {{ widget.question ? widget.question : 'Chart ' + widget.id }} -->
           </h3>
           <button @click="removeWidget(index)" class="close-btn">×</button>
         </div>
@@ -142,19 +142,19 @@
           <!-- Show input when editing or no chart data exists -->
           <div v-if="isChartWidgetEditing(widget)" class="search-container">
             <input
-              v-model="widget.query"
+              v-model="widget.question"
               :id="'search-input-' + widget.id"
               type="text"
-              placeholder="Enter search query"
+              placeholder="Enter search question"
               class="search-input"
-              @keyup.enter="submitQuery(index)"
+              @keyup.enter="submitQuestion(index)"
               @focus="showWidgetSettings(widget)"
               @blur="handleSearchBlur($event, widget)"
             />
             <button
-              @click="submitQuery(index)"
+              @click="submitQuestion(index)"
               class="enter-btn"
-              title="Submit query"
+              title="Submit Question"
             >
               <!-- Left-pointing enter arrow SVG -->
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
@@ -211,14 +211,14 @@
             </div>
           </div>
           
-          <!-- Show query text when not editing -->
+          <!-- Show question text when not editing -->
           <div 
             v-if="isChartWidgetNotEditing(widget)"
-            class="query-display"
+            class="question-display"
             @click="startEditing(index)"
           >
-            <span class="query-text">{{ widget.query }}</span>
-            <button class="edit-btn" title="Edit query">
+            <span class="question-text">{{ widget.question }}</span>
+            <button class="edit-btn" title="Edit question">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
                 <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
               </svg>
@@ -465,11 +465,11 @@ export default {
         if (widget.sourceDataPoint || widget.isArticleWidget) {
           return new ArticleWidget(
             widget.id, widget.x, widget.y, widget.width, widget.height, widget.zIndex,
-            widget.query, widget.sourceDataPoint, widget.sourceValue, widget.articles
+            widget.question, widget.sourceDataPoint, widget.sourceValue, widget.articles
           );
         } else {
           const chartWidget = new ChartWidget(
-            widget.id, widget.x, widget.y, widget.width, widget.height, widget.zIndex, widget.query
+            widget.id, widget.x, widget.y, widget.width, widget.height, widget.zIndex, widget.question
           );
           chartWidget.chartData = widget.chartData;
           chartWidget.startDate = widget.startDate;
@@ -611,9 +611,9 @@ export default {
       defaultWidget.endDate = this.formatDate(today);      
       this.widgets.push(defaultWidget);
       
-      // Auto-execute search query
+      // Auto-execute forecast
       this.$nextTick(() => {
-        this.submitQuery(0);
+        this.submitQuestion(0);
       });
     },
 
@@ -863,9 +863,9 @@ export default {
       widget.showSettings = true;
     },
 
-    submitQuery(index) {
+    submitQuestion(index) {
       const widget = this.widgets[index];
-      if (!widget || !widget.query.trim()) return;
+      if (!widget || !widget.question.trim()) return;
       
       // Exit editing mode and set loading state immediately
       widget.isEditing = false;
@@ -895,18 +895,18 @@ export default {
             const min = [];
             const articles = []; // Array to store article titles for each data point
             
-            // Sample article titles based on the search query
+            // Sample article titles based on the search question
             const articleTitles = [
-              `New research on ${widget.query} published`,
-              `Understanding ${widget.query}: A comprehensive guide`,
-              `${widget.query} - Historical perspective`,
-              `Trends in ${widget.query} analysis`,
-              `${widget.query}: Future predictions`,
-              `How ${widget.query} impacts modern science`,
-              `Critical analysis of ${widget.query}`,
-              `${widget.query} in context: A case study`,
-              `Revolutionary approach to ${widget.query}`,
-              `${widget.query} explained simply`
+              `New research on ${widget.question} published`,
+              `Understanding ${widget.question}: A comprehensive guide`,
+              `${widget.question} - Historical perspective`,
+              `Trends in ${widget.question} analysis`,
+              `${widget.question}: Future predictions`,
+              `How ${widget.question} impacts modern science`,
+              `Critical analysis of ${widget.question}`,
+              `${widget.question} in context: A case study`,
+              `Revolutionary approach to ${widget.question}`,
+              `${widget.question} explained simply`
             ];
             
             // Generate data for each date point
@@ -947,7 +947,7 @@ export default {
                   date: pubDateFormatted,
                   url: `https://example.com/article/${i}-${j}`,
                   id: `NEWS-${i}${j}-${Math.floor(Math.random() * 10000)}`,
-                  text: `This is a summary of the article about ${widget.query}. It discusses important points related to the topic and provides valuable insights.`
+                  text: `This is a summary of the article about ${widget.question}. It discusses important points related to the topic and provides valuable insights.`
                 });
               }
               
@@ -1005,47 +1005,47 @@ export default {
             widget.articles = [
                 [
                   {
-                    title: `Article about ${widget.query} on Jan 1`,
+                    title: `Article about ${widget.question} on Jan 1`,
                     date: "2023-01-01",
                     url: "https://example.com/article/1",
                     id: "NEWS-001",
-                    text: `Summary about ${widget.query} from Jan 1.`
+                    text: `Summary about ${widget.question} from Jan 1.`
                   }
                 ],
                 [
                   {
-                    title: `Article about ${widget.query} on Jan 2`,
+                    title: `Article about ${widget.question} on Jan 2`,
                     date: "2023-01-02", 
                     url: "https://example.com/article/2",
                     id: "NEWS-002",
-                    text: `Summary about ${widget.query} from Jan 2.`
+                    text: `Summary about ${widget.question} from Jan 2.`
                   }
                 ],
                 [
                   {
-                    title: `Article about ${widget.query} on Jan 3`,
+                    title: `Article about ${widget.question} on Jan 3`,
                     date: "2023-01-03",
                     url: "https://example.com/article/3",
                     id: "NEWS-003",
-                    text: `Summary about ${widget.query} from Jan 3.`
+                    text: `Summary about ${widget.question} from Jan 3.`
                   }
                 ],
                 [
                   {
-                    title: `Article about ${widget.query} on Jan 4`,
+                    title: `Article about ${widget.question} on Jan 4`,
                     date: "2023-01-04",
                     url: "https://example.com/article/4",
                     id: "NEWS-004",
-                    text: `Summary about ${widget.query} from Jan 4.`
+                    text: `Summary about ${widget.question} from Jan 4.`
                   }
                 ],
                 [
                   {
-                    title: `Article about ${widget.query} on Jan 5`,
+                    title: `Article about ${widget.question} on Jan 5`,
                     date: "2023-01-05",
                     url: "https://example.com/article/5",
                     id: "NEWS-005",
-                    text: `Summary about ${widget.query} from Jan 5.`
+                    text: `Summary about ${widget.question} from Jan 5.`
                   }
                 ]
               ];
@@ -1072,11 +1072,11 @@ export default {
       }
     },
 
-    async _fetchForecastApi(query, startDate, endDate) {
+    async _fetchForecastApi(question, startDate, endDate) {
 
       try {
         const response = await axios.post(`${baseURL}/forecast/smart`, {
-          query: query,
+          question: question,
           start_date: startDate,
           end_date: endDate
         });
@@ -1165,7 +1165,7 @@ export default {
     async fetchForecast(widget) {      
       try {
         // Calculate the number of intervals
-        const query = widget.query;
+        const question = widget.question;
         const startDate = widget.startDate;
         const endDate = widget.endDate;
         const _startDate = new Date(startDate);
@@ -1193,7 +1193,7 @@ export default {
           
           // Create array of promises for parallel execution
           const runPromises = Array(numRuns).fill()
-            .map(() => this._fetchForecastApi(query, fmtStartDate, fmtCurrentDate));
+            .map(() => this._fetchForecastApi(question, fmtStartDate, fmtCurrentDate));
           
           try {
             // Wait for all promises to resolve
@@ -1518,7 +1518,7 @@ export default {
         widgetWidth,
         widgetHeight,
         newZIndex,
-        sourceWidget.query,
+        sourceWidget.question,
         data.dataPoint,
         data.value,
         data.articles,
@@ -1560,7 +1560,7 @@ export default {
           summaryWidth,
           summaryHeight,
           this.highestZIndex++,
-          articleWidget.query,
+          articleWidget.question,
           article,
           articleWidget.id
         );

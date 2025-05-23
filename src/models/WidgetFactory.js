@@ -11,7 +11,7 @@ export class WidgetFactory {
       case 'ChartWidget':
         // eslint-disable-next-line no-case-declarations
         const chartWidget = new ChartWidget(
-          data.id, data.x, data.y, data.width, data.height, data.zIndex, data.query
+          data.id, data.x, data.y, data.width, data.height, data.zIndex, data.question
         );
         chartWidget.articles = data.articles;
         chartWidget.chartData = data.chartData;
@@ -23,13 +23,13 @@ export class WidgetFactory {
       case 'ArticleWidget':
         return new ArticleWidget(
           data.id, data.x, data.y, data.width, data.height, data.zIndex,
-          data.query, data.sourceDataPoint, data.sourceValue, data.articles, data.parentId
+          data.question, data.sourceDataPoint, data.sourceValue, data.articles, data.parentId
         );
 
       case 'ArticleSummaryWidget':
         return new ArticleSummaryWidget(
           data.id, data.x, data.y, data.width, data.height, data.zIndex,
-          data.query, data.article, data.parentId
+          data.question, data.article, data.parentId
         );
 
       // TODO: delete the legacy format.
@@ -38,11 +38,11 @@ export class WidgetFactory {
         if (data.isArticleWidget) {
           return new ArticleWidget(
             data.id, data.x, data.y, data.width, data.height, data.zIndex,
-            data.query, data.sourceDataPoint, data.sourceValue, data.articles, data.parentId
+            data.question, data.sourceDataPoint, data.sourceValue, data.articles, data.parentId
           );
         } else {
           const legacyWidget = new ChartWidget(
-            data.id, data.x, data.y, data.width, data.height, data.zIndex, data.query
+            data.id, data.x, data.y, data.width, data.height, data.zIndex, data.question
           );
           legacyWidget.chartData = data.chartData;
           legacyWidget.startDate = data.startDate;

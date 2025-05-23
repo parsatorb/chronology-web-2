@@ -10,31 +10,33 @@ const mockForecastAgent = {
   process: jest.fn()
 };
 
-mockForecastAgent.process.mockImplementation(async (query, options) => {
+mockForecastAgent.process.mockImplementation(async (question, options) => {
   if (options && options.useNews) {
     return {
       forecast: 'Test forecast with news',
       articles: [
         { title: 'Article 1', content: 'Content 1' },
         { title: 'Article 2', content: 'Content 2' }
-      ]
+      ],
+      question
     };
   }
-  return { forecast: 'Test forecast' };
+  return { forecast: 'Test forecast', question };
 });
 
 const mockSmartForecastAgent = {
   process: jest.fn()
 };
 
-mockSmartForecastAgent.process.mockImplementation(async () => {
+mockSmartForecastAgent.process.mockImplementation(async (question) => {
   return {
     forecast: 'Smart test forecast',
-    searchQuery: 'Generated search query',
+    query: 'Generated search query',
     articles: [
       { title: 'Smart Article 1', content: 'Smart Content 1' },
       { title: 'Smart Article 2', content: 'Smart Content 2' }
-    ]
+    ],
+    question
   };
 });
 
@@ -103,24 +105,25 @@ describe('Forecast API', () => {
   });
 
   describe('POST /', () => {
-    it('should return a 400 status when no query is provided', async () => {
+    it('should return a 400 status when no question is provided', async () => {
       const response = await request(app)
         .post('/')
         .send({});
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({
-        error: 'Query is required'
+        error: 'Question is required'
       });
     });
 
-    it('should return a 200 status and forecast when query is provided', async () => {
+    it('should return a 200 status and forecast when question is provided', async () => {
       const response = await request(app)
         .post('/')
-        .send({ query: 'Will it rain tomorrow?' });
+        .send({ question: 'Will it rain tomorrow?' });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
+        question: 'Will it rain tomorrow?',
         forecast: 'Test forecast'
       });
       expect(mockForecastAgent.process).toHaveBeenCalledWith('Will it rain tomorrow?');
@@ -132,7 +135,7 @@ describe('Forecast API', () => {
 
       const response = await request(app)
         .post('/')
-        .send({ query: 'Will it rain tomorrow?' });
+        .send({ question: 'Will it rain tomorrow?' });
 
       expect(response.status).toBe(500);
       expect(response.body).toEqual({
@@ -144,28 +147,29 @@ describe('Forecast API', () => {
   });
 
   describe('POST /v2', () => {
-    it('should return a 400 status when no query is provided', async () => {
+    it('should return a 400 status when no question is provided', async () => {
       const response = await request(app)
         .post('/v2')
         .send({});
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({
-        error: 'Query is required'
+        error: 'Question is required'
       });
     });
 
-    it('should return a 200 status and forecast with news when query is provided', async () => {
+    it('should return a 200 status and forecast with news when question is provided', async () => {
       const response = await request(app)
         .post('/v2')
         .send({
-          query: 'Will it rain tomorrow?',
+          question: 'Will it rain tomorrow?',
           start_date: '2025-01-01',
           end_date: '2025-12-31'
         });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
+        question: 'Will it rain tomorrow?',
         forecast: 'Test forecast with news',
         search_result: {
           results: [
@@ -185,7 +189,7 @@ describe('Forecast API', () => {
     it('should use default dates when not provided', async () => {
       const response = await request(app)
         .post('/v2')
-        .send({ query: 'Will it rain tomorrow?' });
+        .send({ question: 'Will it rain tomorrow?' });
 
       expect(response.status).toBe(200);
       expect(mockForecastAgent.process).toHaveBeenCalledWith('Will it rain tomorrow?', {
@@ -209,7 +213,7 @@ describe('Forecast API', () => {
 
       const response = await request(app)
         .post('/v2')
-        .send({ query: 'Will it rain tomorrow?' });
+        .send({ question: 'Will it rain tomorrow?' });
 
       expect(response.status).toBe(500);
       expect(response.body).toEqual({
@@ -221,28 +225,29 @@ describe('Forecast API', () => {
   });
 
   describe('POST /smart', () => {
-    it('should return a 400 status when no query is provided', async () => {
+    it('should return a 400 status when no question is provided', async () => {
       const response = await request(app)
         .post('/smart')
         .send({});
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({
-        error: 'Query is required'
+        error: 'Question is required'
       });
     });
 
-    it('should return a 200 status and smart forecast when query is provided', async () => {
+    it('should return a 200 status and smart forecast when question is provided', async () => {
       const response = await request(app)
         .post('/smart')
         .send({
-          query: 'Will it rain tomorrow?',
+          question: 'Will it rain tomorrow?',
           start_date: '2025-01-01',
           end_date: '2025-12-31'
         });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
+        question: 'Will it rain tomorrow?',
         forecast: 'Smart test forecast',
         search_query: 'Generated search query',
         search_result: {
@@ -262,7 +267,7 @@ describe('Forecast API', () => {
     it('should use default dates when not provided', async () => {
       const response = await request(app)
         .post('/smart')
-        .send({ query: 'Will it rain tomorrow?' });
+        .send({ question: 'Will it rain tomorrow?' });
 
       expect(response.status).toBe(200);
       expect(mockSmartForecastAgent.process).toHaveBeenCalledWith('Will it rain tomorrow?', {
@@ -293,7 +298,7 @@ describe('Forecast API', () => {
 
       const response = await request(testApp)
         .post('/smart')
-        .send({ query: 'Will it rain tomorrow?' });
+        .send({ question: 'Will it rain tomorrow?' });
 
       expect(response.status).toBe(500);
       expect(response.body).toEqual({
@@ -308,7 +313,7 @@ describe('Forecast API', () => {
 
       const response = await request(app)
         .post('/smart')
-        .send({ query: 'Will it rain tomorrow?' });
+        .send({ question: 'Will it rain tomorrow?' });
 
       expect(response.status).toBe(500);
       expect(response.body).toEqual({

@@ -49,16 +49,16 @@ Provide your answer in the following format:
   }
 
   /**
-   * Process a forecasting query
-   * @param {string} query - The forecasting query
+   * Process a forecasting question
+   * @param {string} question - The forecasting question
    * @param {Object} options - Additional options for processing
    * @param {boolean} options.useNews - Whether to use news search for context
    * @param {string} options.startDate - Start date for news search (YYYY-MM-DD)
    * @param {string} options.endDate - End date for news search (YYYY-MM-DD)
    * @returns {Promise<Object>} - The forecast result
    */
-  async process(query, options = {}) {
-    console.log(`Processing forecast query: ${query}`);
+  async process(question, options = {}) {
+    console.log(`Processing forecast question: ${question}`);
 
     let articles = null;
 
@@ -67,7 +67,7 @@ Provide your answer in the following format:
       try {
         console.log('Searching for news articles...');
         const newsResult = await this.executeTool('news_search', {
-          query,
+          query: question,
           start_date: options.startDate,
           end_date: options.endDate,
           top_k: options.topK || 20
@@ -82,7 +82,7 @@ Provide your answer in the following format:
     }
 
     // Format the prompt
-    const { systemPrompt, userPrompt } = this.formatPrompt(query, articles);
+    const { systemPrompt, userPrompt } = this.formatPrompt(question, articles);
 
     // Generate the forecast
     console.log('Generating forecast...');
@@ -91,14 +91,15 @@ Provide your answer in the following format:
     // Add to memory
     this.addMemory({
       type: 'forecast',
-      query,
+      question,
       forecast,
       articles: articles ? articles.map(a => ({ title: a.title, date: a.date })) : null
     });
 
     return {
       forecast,
-      articles
+      articles,
+      question
     };
   }
 }

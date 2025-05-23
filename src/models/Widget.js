@@ -1,13 +1,13 @@
 // Base Widget class for common functionality
 export class Widget {
-  constructor(id, x, y, width, height, zIndex, query = '') {
+  constructor(id, x, y, width, height, zIndex, question = '') {
     this.id = id;
     this.x = x;
     this.y = y;
     this.width = width;
     this.height = height;
     this.zIndex = zIndex;
-    this.query = query;
+    this.question = question;
     this.isEditing = false;
     this.isLoading = false;
     this.showSettings = false;
@@ -23,7 +23,7 @@ export class Widget {
       width: this.width,
       height: this.height,
       zIndex: this.zIndex,
-      query: this.query,
+      question: this.question,
       type: this.constructor.name
     };
   }

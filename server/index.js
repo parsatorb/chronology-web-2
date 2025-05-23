@@ -48,7 +48,26 @@ async function initServer() {
 
   // Initialize tools
   console.log('Initializing tools...');
-  const tools = await createTools(config.tools);
+
+  // Create a unified LLM config for tools that need it
+  const llmConfig = {
+    apiKey: process.env[`${config.llm.defaultProvider.toUpperCase()}_API_KEY`],
+    ...config.llm[config.llm.defaultProvider]
+  };
+
+  // Override the tool configs to use the same LLM provider for tools that need it
+  const unifiedToolsConfig = { ...config.tools };
+
+  // Add LLM config to news_ranker tool
+  if (unifiedToolsConfig.news_ranker) {
+    unifiedToolsConfig.news_ranker = {
+      ...unifiedToolsConfig.news_ranker,
+      llmType: config.llm.defaultProvider,
+      llmConfig: llmConfig
+    };
+  }
+
+  const tools = await createTools(unifiedToolsConfig);
   console.log(`Initialized tools: ${Object.keys(tools).join(', ')}`);
 
   // Initialize agents

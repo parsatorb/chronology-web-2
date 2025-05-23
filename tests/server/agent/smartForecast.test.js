@@ -104,7 +104,8 @@ describe('SmartForecastAgent', () => {
       const result = await smartForecastAgent.process('Will it rain tomorrow?', { useNews: false });
       expect(result.forecast).toBe('Test forecast');
       expect(result.articles).toBeNull();
-      expect(result.searchQuery).toBe('Will it rain tomorrow?');
+      expect(result.question).toBe('Will it rain tomorrow?');
+      expect(result.query).toBe('Will it rain tomorrow?');
       expect(smartForecastAgent.addMemory).toHaveBeenCalled();
     });
 
@@ -116,7 +117,8 @@ describe('SmartForecastAgent', () => {
       });
 
       expect(result.forecast).toBe('Test forecast');
-      expect(result.searchQuery).toBe('generated search query');
+      expect(result.question).toBe('Will SpaceX launch a rocket this month?');
+      expect(result.query).toBe('generated search query');
       expect(result.articles).toHaveLength(2);
       expect(smartForecastAgent.executeTool).toHaveBeenCalledWith('news_ranker', expect.objectContaining({
         question: 'Will SpaceX launch a rocket this month?',
@@ -151,7 +153,8 @@ describe('SmartForecastAgent', () => {
       });
 
       expect(result.forecast).toBe('Test forecast');
-      expect(result.searchQuery).toBe('generated search query');
+      expect(result.question).toBe('Will SpaceX launch a rocket this month?');
+      expect(result.query).toBe('generated search query');
       expect(result.articles).toHaveLength(2);
       expect(smartForecastAgent.executeTool).toHaveBeenCalledWith('news_search', expect.objectContaining({
         query: 'generated search query',

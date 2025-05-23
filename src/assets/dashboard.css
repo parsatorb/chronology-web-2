@@ -622,7 +622,7 @@ input[type="number"] {
 }
 
 /* Query display when not editing */
-.query-display {
+.question-display {
   display: flex;
   align-items: center;
   padding: calc(var(--base-unit)) calc(1.5 * var(--base-unit));
@@ -632,15 +632,15 @@ input[type="number"] {
   font-size: calc(var(--base-font-size));
 }
 
-.query-display:hover {
+.question-display:hover {
   background-color: var(--secondary-bg);
 }
 
-.dark-mode .query-display:hover {
+.dark-mode .question-display:hover {
   background-color: var(--dark-secondary-bg);
 }
 
-.query-text {
+.question-text {
   flex: 1;
   word-break: break-word;
   white-space: pre-wrap;
@@ -656,7 +656,7 @@ input[type="number"] {
   opacity: 0.5;
 }
 
-.query-display:hover .edit-btn {
+.question-display:hover .edit-btn {
   opacity: 1;
 }
 
