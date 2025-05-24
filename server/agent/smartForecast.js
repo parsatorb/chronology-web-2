@@ -95,7 +95,6 @@ Search Query:`;
         if (this.tools.news_ranker) {
           console.log('Using news ranker for search...');
           const rankerResult = await this.executeTool('news_ranker', {
-            question: question,
             query: query,
             start_date: options.startDate,
             end_date: options.endDate,

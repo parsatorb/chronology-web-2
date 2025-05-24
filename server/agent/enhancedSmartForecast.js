@@ -78,28 +78,30 @@ class EnhancedSmartForecastAgent extends SmartForecastAgent {
     let systemPrompt = '';
     let userPrompt = '';
 
-    // Get current date
+    // Get current date with time
     const currentDate = new Date();
     const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+    const formattedCurrentDateTime = `${formattedCurrentDate} ${currentDate.getHours()}:${currentDate.getMinutes()}:${currentDate.getSeconds()}`;
 
     // Action prompt for choosing next action
     systemPrompt = `You are an expert forecasting agent that can gather information before making predictions. You have ${this.maxRounds - options.round} rounds remaining.
 You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When making final forecast, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: "Yes: X%, No: Y%".
 
-TODAY'S DATE IS: ${formattedCurrentDate}
+TODAY'S DATE AND TIME IS: ${formattedCurrentDateTime}
 
 IMPORTANT: Always consider the current date when making forecasts. For questions about future events, assess how much time remains until the event date. For questions about past events, consider how much time has passed since the event.
 
 Available actions:
 1. QUERY_NEWS: Search for news articles with a new query
-2. EXPAND_ARTICLES: Use full text content from specific articles (by their IDs) for detailed analysis
-3. MAKE_FORECAST: Make the final forecast prediction
+2. QUERY_WIKIPEDIA: Search Wikipedia for information on a specific topic
+3. EXPAND_ARTICLES: Use full text content from specific articles (by their IDs) for detailed analysis
+4. MAKE_FORECAST: Make the final forecast prediction
 
 You must choose one action per round. If you're on the final round, you MUST choose MAKE_FORECAST.
 
 Respond with a JSON object in this format (replace the example values with your own):
 {
-  "action": "QUERY_NEWS" | "EXPAND_ARTICLES" | "MAKE_FORECAST",
+  "action": "QUERY_NEWS" | "QUERY_WIKIPEDIA" | "EXPAND_ARTICLES" | "MAKE_FORECAST",
   "reasoning": "Brief explanation of why you chose this action",
   "parameters": {
     // For QUERY_NEWS: { 
@@ -107,13 +109,17 @@ Respond with a JSON object in this format (replace the example values with your 
     //   "start_date": "YYYY-MM-DD", // You SHOULD set this date range parameter
     //   "end_date": "YYYY-MM-DD"    // You SHOULD set this date range parameter
     // }
+    // For QUERY_WIKIPEDIA: {
+    //   "query": "search terms",
+    //   "limit": 1  // Optional: number of results to return (default: 1)
+    // }
     // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", ...] }
     // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
   }
 }
 
 When setting date ranges for QUERY_NEWS:
-- ALWAYS set both start_date and end_date parameters yourself
+- YOU MUST ALWAYS set both start_date and end_date parameters yourself - DO NOT rely on defaults
 - The end_date must not be after today's date (${formattedCurrentDate})
 - Choose date ranges based on the forecasting question's time context
 - For rapidly evolving events (e.g., breaking news, ongoing crises), use very tight ranges (1-2 weeks)
@@ -121,7 +127,8 @@ When setting date ranges for QUERY_NEWS:
 - For events with limited news coverage, use broader ranges (3-6 months or more)
 - For historical trends or long-term forecasts, use a wider range (6-12 months)
 - For questions about specific events, focus on dates surrounding those events
-- When articles present contradictory information, prefer more recent articles`;
+- When articles present contradictory information, prefer more recent articles
+`;
 
     const articlesText = this.formatArticlesWithShortIds(articles || []);
 
@@ -144,6 +151,10 @@ When setting date ranges for QUERY_NEWS:
             }
 
             paramText = ` (${queryText}${dateRangeText})`;
+          } else if (decision.action === 'QUERY_WIKIPEDIA') {
+            let queryText = decision.parameters.query ? `query: "${decision.parameters.query}"` : '';
+            let limitText = decision.parameters.limit ? `, limit: ${decision.parameters.limit}` : '';
+            paramText = ` (${queryText}${limitText})`;
           } else if (decision.action === 'EXPAND_ARTICLES' && decision.parameters.article_ids) {
             paramText = ` (articles: ${decision.parameters.article_ids.join(', ')})`;
           } else if (decision.action === 'MAKE_FORECAST' && (decision.parameters.Yes !== undefined || decision.parameters.No !== undefined)) {
@@ -212,7 +223,7 @@ What action would you like to take next?`;
       const actionData = JSON.parse(jsonMatch[0]);
 
       // Validate the action
-      if (!['QUERY_NEWS', 'EXPAND_ARTICLES', 'MAKE_FORECAST'].includes(actionData.action)) {
+      if (!['QUERY_NEWS', 'QUERY_WIKIPEDIA', 'EXPAND_ARTICLES', 'MAKE_FORECAST'].includes(actionData.action)) {
         throw new Error(`Invalid action: ${actionData.action}`);
       }
 
@@ -292,7 +303,6 @@ What action would you like to take next?`;
       // Use the news ranker tool if available
       if (this.tools.news_ranker) {
         const rankerResult = await this.executeTool('news_ranker', {
-          question: options.originalQuestion,
           query: query,
           start_date: startDate,
           end_date: endDate,
@@ -360,13 +370,98 @@ What action would you like to take next?`;
     // Mark these articles as expanded
     newArticleIds.forEach(id => this.expandedArticleIds.add(id));
 
-    // Since the search API already returns full text, we just return the articles
-    // with a flag indicating they should be used for detailed analysis
-    return expandedArticles.map(article => ({
-      ...article,
-      expanded: true,
-      full_text_available: true
-    }));
+    // Process each article based on its type
+    return expandedArticles.map(article => {
+      // Check if it's a Wikipedia article (has type 'wikipedia' or starts with 'W')
+      const isWikipediaArticle = article.type === 'wikipedia' ||
+        (article.shortId && article.shortId.startsWith('W'));
+
+      if (isWikipediaArticle) {
+        console.log(`Expanding Wikipedia article: ${article.title}`);
+        // For Wikipedia articles, we use the content field as the full text
+        return {
+          ...article,
+          expanded: true,
+          full_text_available: true,
+          // Store the content in full_text for display in the "Already Expanded Articles" section
+          full_text: article.content || 'No content available'
+        };
+      } else {
+        // For news articles, handle as before
+        return {
+          ...article,
+          expanded: true,
+          full_text_available: true
+        };
+      }
+    });
+  }
+
+  /**
+   * Execute a QUERY_WIKIPEDIA action
+   * @param {Object} parameters - Action parameters
+   * @param {Object} options - Original options from process method
+   * @returns {Promise<Array<Object>>} - Wikipedia results formatted as articles
+   */
+  async executeQueryWikipedia(parameters, options) {
+    const { query, limit = 1 } = parameters;
+    console.log(`Executing QUERY_WIKIPEDIA with query: ${query}`);
+
+    try {
+      // Use the current round number as the query number
+      const queryNumber = this.currentRound;
+
+      // Check if the wikipedia tool is available
+      if (this.tools.wikipedia) {
+        // Pass the original question as context if available
+        const originalQuestion = options.originalQuestion || query;
+        console.log(`Using original question as context: ${originalQuestion}`);
+
+        const wikipediaResult = await this.executeTool('wikipedia', {
+          query: query,
+          limit: limit
+        });
+
+        // Format Wikipedia results as articles
+        const results = wikipediaResult.results || [];
+        const formattedResults = results.map((result, index) => {
+          // Create a unique ID for this Wikipedia result
+          const shortId = `W${index + 1}`;
+
+          // Format the date as today's date since Wikipedia articles don't have publication dates
+          const currentDate = new Date();
+          const formattedDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+
+          // Create the formatted article
+          const formattedArticle = {
+            shortId: shortId,
+            title: result.title,
+            date: formattedDate,
+            content: result.extract,
+            url: result.url,
+            source: 'Wikipedia',
+            source_name: 'Wikipedia',
+            query: query,
+            queryNumber: queryNumber,
+            relevance_score: 10, // Wikipedia results are considered highly relevant
+            type: 'wikipedia'
+          };
+
+          // Store the article in the database for later retrieval
+          this.articleDatabase.set(shortId, formattedArticle);
+
+          return formattedArticle;
+        });
+
+        return formattedResults;
+      } else {
+        console.log('Wikipedia tool not available');
+        return [];
+      }
+    } catch (error) {
+      console.error('Error in QUERY_WIKIPEDIA action:', error);
+      return [];
+    }
   }
 
   /**
@@ -457,6 +552,13 @@ What action would you like to take next?`;
           const newArticles = await this.executeQueryNews(actionData.parameters, options);
           allArticles = [...allArticles, ...newArticles];
           console.log(`Found ${newArticles.length} new articles. Total: ${allArticles.length}`);
+          break;
+        }
+
+        case 'QUERY_WIKIPEDIA': {
+          const wikipediaResults = await this.executeQueryWikipedia(actionData.parameters, options);
+          allArticles = [...allArticles, ...wikipediaResults];
+          console.log(`Found ${wikipediaResults.length} Wikipedia results. Total: ${allArticles.length}`);
           break;
         }
 

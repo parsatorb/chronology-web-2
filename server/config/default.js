@@ -56,14 +56,11 @@ module.exports = {
 
   // Agent configuration
   agent: {
-    // Forecast agent configuration
-    forecast: {
-      maxMemorySize: parseInt(process.env.FORECAST_MAX_MEMORY_SIZE || '100')
-    },
-
-    // Smart forecast agent configuration
-    smart_forecast: {
-      maxMemorySize: parseInt(process.env.SMART_FORECAST_MAX_MEMORY_SIZE || process.env.FORECAST_MAX_MEMORY_SIZE || '100')
+    // Common agent configuration
+    common: {
+      maxMemorySize: parseInt(process.env.AGENT_MAX_MEMORY_SIZE || '100'),
+      newsContentLimit: parseInt(process.env.NEWS_CONTENT_LIMIT || '2000'),
+      wikipediaContentLimit: parseInt(process.env.WIKIPEDIA_CONTENT_LIMIT || '5000')
     }
   }
 };

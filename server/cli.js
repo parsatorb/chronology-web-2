@@ -177,6 +177,64 @@ async function handleEnhancedSmartForecastWithNews(context, rawInput) {
 }
 
 /**
+ * Handle Wikipedia search command
+ * @param {Object} context - The CLI context
+ * @param {string} rawInput - The raw input without the command prefix
+ */
+async function handleWikipedia(context, rawInput) {
+  // Check for limit parameter
+  let limit = 1; // Default value
+  const limitMatch = rawInput.match(/--limit\s+(\d+)/);
+  if (limitMatch && limitMatch[1]) {
+    limit = parseInt(limitMatch[1], 10);
+    // Remove the limit parameter from the input
+    rawInput = rawInput.replace(/--limit\s+\d+/, '').trim();
+  }
+
+  // The remaining input is the query
+  const query = rawInput.trim();
+
+  if (!query) {
+    console.log('Error: Please provide a search query.');
+    console.log('Example: wikipedia "climate change"');
+    return;
+  }
+
+  console.log(`Searching Wikipedia for: "${query}"`);
+  console.log(`Limit: ${limit} result(s)`);
+
+  try {
+    // Use the wikipedia tool from the context
+    const wikipediaTool = context.tools.wikipedia;
+
+    // Execute the tool with the provided parameters
+    const result = await wikipediaTool.execute({
+      query,
+      limit
+    });
+
+    // Display the results
+    console.log('\nWikipedia Results:');
+    console.log('=================\n');
+
+    if (!result.results || result.results.length === 0) {
+      console.log('No results found.');
+    } else {
+      result.results.forEach((article, index) => {
+        console.log(`${index + 1}. ${article.title}`);
+        console.log(`   URL: ${article.url || 'No URL available'}`);
+        console.log(`   Extract: ${article.extract || 'No extract available'}`);
+        console.log('');
+      });
+
+      console.log(`Total results: ${result.results.length}`);
+    }
+  } catch (error) {
+    console.error('Error searching Wikipedia:', error);
+  }
+}
+
+/**
  * Handle rank news command
  * @param {Object} context - The CLI context
  * @param {string} rawInput - The raw input without the command prefix
@@ -199,7 +257,7 @@ async function handleRankNews(context, rawInput) {
     rawInput = rawInput.replace(/--no-duplicates/, '').trim();
   }
 
-  // Parse the question and query - they should be in quotes
+  // Parse the query - it should be in quotes
   const quotedStrings = [];
   let match;
   const quoteRegex = /"([^"]*)"|'([^']*)'/g;
@@ -208,23 +266,21 @@ async function handleRankNews(context, rawInput) {
     quotedStrings.push(match[1] || match[2]);
   }
 
-  // Check if we have at least a question and query
-  if (quotedStrings.length < 2) {
-    console.log('Error: Please provide both a question and a query in quotes.');
-    console.log('Example: rank-news "What\'s happening with climate change?" "climate change"');
+  // Check if we have at least a query
+  if (quotedStrings.length < 1) {
+    console.log('Error: Please provide a query in quotes.');
+    console.log('Example: rank-news "climate change"');
     return;
   }
 
-  const question = quotedStrings[0];
-  const query = quotedStrings[1];
+  const query = quotedStrings[0];
 
   // Parse date parameters
   const { startDate, endDate, usingDefaultDates } = parseDateParameters(rawInput, 10);
 
   console.log(`Date range: ${startDate} to ${endDate}`);
   console.log(usingDefaultDates ? '(Using default date range)' : '(Using provided date range)');
-  console.log(`Ranking news articles for question: "${question}"`);
-  console.log(`Search query: "${query}"`);
+  console.log(`Ranking news articles for query: "${query}"`);
   console.log(`Top results: ${topK}`);
   console.log(`Remove duplicates: ${removeDuplicates ? 'Yes' : 'No'}`);
 
@@ -234,7 +290,6 @@ async function handleRankNews(context, rawInput) {
 
     // Execute the tool with the provided parameters
     const result = await newsRanker.execute({
-      question,
       query,
       start_date: startDate,
       end_date: endDate,
@@ -275,9 +330,11 @@ function displayHelp() {
   console.log('  smart-forecast-news (sfn) <question> [<start_date> <end_date>] - Make a smart forecast with news search');
   console.log('  enhanced-smart-forecast-news (esfn) <question> [<start_date> <end_date>] - Make an enhanced multi-round smart forecast');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
-  console.log('  rank-news (rn) <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
+  console.log('  rank-news (rn) <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
   console.log('    (Use --no-duplicates to keep duplicate article titles)');
+  console.log('  wikipedia (wiki) <query> [--limit <number>] - Search Wikipedia for information');
+  console.log('    (Use --limit to specify the number of results to return, default is 1)');
   console.log('');
   console.log('Shortcuts:');
   console.log('  e - exit');
@@ -287,6 +344,7 @@ function displayHelp() {
   console.log('  sfn - smart-forecast-news');
   console.log('  esfn - enhanced-smart-forecast-news');
   console.log('  rn - rank-news');
+  console.log('  wiki - wikipedia');
   console.log('');
 }
 
@@ -339,6 +397,12 @@ function promptUser(context) {
       await handleForecast(context, input.substring(prefix.length));
       promptUser(context);
     }
+    // Wikipedia command (wiki)
+    else if (lowerInput.startsWith('wikipedia ') || lowerInput.startsWith('wiki ')) {
+      const prefix = lowerInput.startsWith('wiki ') ? 'wiki ' : 'wikipedia ';
+      await handleWikipedia(context, input.substring(prefix.length));
+      promptUser(context);
+    }
     // Unknown command
     else {
       console.log('Unknown command. Type "help" or "h" for available commands.');
@@ -386,24 +450,35 @@ async function initCLI() {
 
   // Initialize agents with the unified LLM provider
   console.log('Initializing forecast agents with unified LLM provider...');
+
+  // Use common agent configuration for all agents
+  const commonAgentConfig = config.agent.common;
+
   const forecastAgent = await createAgent(
     'forecast',
-    config.agent.forecast,
+    {
+      ...commonAgentConfig,
+      // Add any forecast-specific config here if needed
+    },
     llmProvider,
     tools
   );
 
   const smartForecastAgent = await createAgent(
     'smart_forecast',
-    config.agent.smart_forecast,
+    {
+      ...commonAgentConfig,
+      // Add any smart-forecast-specific config here if needed
+    },
     llmProvider,
     tools
   );
 
   const enhancedSmartForecastAgent = await createAgent(
     'enhanced_smart_forecast',
-    config.agent.enhanced_smart_forecast || {
-      maxRounds: 5,
+    {
+      ...commonAgentConfig,
+      maxRounds: 10,
       temperature: 0.3,
       max_tokens: 500
     },
@@ -431,14 +506,15 @@ async function initCLI() {
   console.log('Type "smart-forecast-news" (or "sfn") <question> [<start_date> <end_date>] to make a smart forecast with news search');
   console.log('Type "enhanced-smart-forecast-news" (or "esfn") <question> [<start_date> <end_date>] to make an enhanced multi-round smart forecast');
   console.log('  (If dates are omitted, defaults to 10 days ago until today)');
-  console.log('Type "rank-news" (or "rn") <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] to rank news articles');
+  console.log('Type "rank-news" (or "rn") <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] to rank news articles');
   console.log('  (If dates are omitted, defaults to 10 days ago until today)');
   console.log('Example: forecast Will it rain tomorrow?');
   console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');
   console.log('Example: smart-forecast-news Will SpaceX launch a rocket this month?');
   console.log('Example: enhanced-smart-forecast-news Will SpaceX launch a rocket this month?');
-  console.log('Example: rank-news "What\'s happening with climate change?" "climate change" 2023-01-01 2023-12-31 --top_k 5');
-  console.log('Example: rank-news "What\'s happening with SpaceX?" "SpaceX rocket" --no-duplicates');
+  console.log('Example: rank-news "climate change" 2023-01-01 2023-12-31 --top_k 5');
+  console.log('Example: rank-news "SpaceX rocket" --no-duplicates');
+  console.log('Example: wikipedia "artificial intelligence" --limit 3');
   console.log('');
 
   // Start the CLI loop with context

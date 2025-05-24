@@ -121,7 +121,6 @@ describe('SmartForecastAgent', () => {
       expect(result.query).toBe('generated search query');
       expect(result.articles).toHaveLength(2);
       expect(smartForecastAgent.executeTool).toHaveBeenCalledWith('news_ranker', expect.objectContaining({
-        question: 'Will SpaceX launch a rocket this month?',
         query: 'generated search query',
         start_date: '2025-01-01',
         end_date: '2025-12-31'

@@ -74,7 +74,6 @@ class WikipediaTool extends BaseTool {
       const contentParams = {
         action: 'query',
         prop: 'extracts|info',
-        exintro: true,
         explaintext: true,
         inprop: 'url',
         pageids: pageIds,

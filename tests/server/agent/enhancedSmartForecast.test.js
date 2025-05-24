@@ -192,7 +192,7 @@ describe('EnhancedSmartForecastAgent', () => {
       const { systemPrompt, userPrompt } = agent.formatPrompt('Will it rain tomorrow?');
 
       expect(systemPrompt).toContain('You are an expert forecasting agent');
-      expect(systemPrompt).toContain('TODAY\'S DATE IS:');
+      expect(systemPrompt).toContain('TODAY\'S DATE AND TIME IS:');
       expect(systemPrompt).toContain('When setting date ranges for QUERY_NEWS');
       expect(systemPrompt).toContain('ALWAYS set both start_date and end_date parameters yourself');
       expect(userPrompt).toContain('Question: Will it rain tomorrow?');
@@ -208,7 +208,7 @@ describe('EnhancedSmartForecastAgent', () => {
       const { systemPrompt, userPrompt } = agent.formatPrompt('Will it rain tomorrow?', articles);
 
       expect(systemPrompt).toContain('You are an expert forecasting agent');
-      expect(systemPrompt).toContain('TODAY\'S DATE IS:');
+      expect(systemPrompt).toContain('TODAY\'S DATE AND TIME IS:');
       expect(userPrompt).toContain('Currently Available Articles:');
       expect(userPrompt).toContain('Weather Report 1');
       expect(userPrompt).toContain('Weather Report 2');
@@ -221,7 +221,7 @@ describe('EnhancedSmartForecastAgent', () => {
       const currentDate = new Date();
       const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
 
-      expect(systemPrompt).toContain(`TODAY'S DATE IS: ${formattedCurrentDate}`);
+      expect(systemPrompt).toContain(`TODAY'S DATE AND TIME IS: ${formattedCurrentDate}`);
       expect(systemPrompt).toContain(`The end_date must not be after today's date (${formattedCurrentDate})`);
     });
 
@@ -386,7 +386,6 @@ describe('EnhancedSmartForecastAgent', () => {
       );
 
       expect(agent.executeTool).toHaveBeenCalledWith('news_ranker', expect.objectContaining({
-        question: 'Will it rain tomorrow?',
         query: 'weather forecast',
         start_date: '2024-01-01',
         end_date: '2024-01-31',

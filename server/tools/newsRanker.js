@@ -1,6 +1,6 @@
 /**
  * News Ranker Tool
- * Ranks news articles based on their title's relevance to a given question using an LLM
+ * Ranks news articles based on their title's relevance to a given search query using an LLM
  */
 const BaseTool = require('./base');
 const { createLLMProvider } = require('../llm');
@@ -10,7 +10,7 @@ class NewsRankerTool extends BaseTool {
   constructor(config = {}) {
     super(config);
     this.name = 'news_ranker';
-    this.description = 'Rank news articles based on their title\'s relevance to a given question';
+    this.description = 'Rank news articles based on their title\'s relevance to a given search query';
     this.llmProvider = null;
     this.newsSearchTool = null;
     this.llmType = config.llmType || 'anthropic';
@@ -45,11 +45,6 @@ class NewsRankerTool extends BaseTool {
    */
   getParameterSchema() {
     return {
-      question: {
-        type: 'string',
-        description: 'The question to evaluate article title relevance against',
-        required: true
-      },
       query: {
         type: 'string',
         description: 'The search query for finding news articles',
@@ -81,34 +76,35 @@ class NewsRankerTool extends BaseTool {
   }
 
   /**
-   * Rate the relevance of an article title to a question using an LLM or keyword matching
-   * @param {string} question - The question to evaluate relevance against
+   * Rate the relevance of an article title to a query using an LLM or keyword matching
    * @param {Object} article - The article with title to evaluate
+   * @param {string} query - The search query to evaluate relevance against
    * @returns {Promise<number>} - The relevance score (0-10)
    */
-  async rateArticleTitleRelevance(question, article) {
+  async rateArticleTitleRelevance(article, query) {
     // If LLM provider is not available, use keyword matching
     if (!this.llmProvider) {
-      return this.rateArticleTitleRelevanceByKeywords(question, article);
+      return this.rateArticleTitleRelevanceByKeywords(article, query);
     }
 
     // Get current date for reference
     const currentDate = new Date();
     const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
 
-    const systemPrompt = `You are an expert at evaluating the relevance of news article titles to specific questions.
-Your task is to rate how relevant the given news article title is to the question on a scale of 0 to 10, where:
+    const systemPrompt = `You are an expert at evaluating the relevance of news article titles to specific search queries.
+Your task is to rate how relevant the given news article title is to the search query on a scale of 0 to 10, where:
 - 0 means completely irrelevant
-- 10 means extremely relevant and directly addresses the question
+- 10 means extremely relevant and directly addresses the query
 
 Today's date is ${formattedCurrentDate}.
 
 When evaluating articles:
-- Relevance to the question is the PRIMARY criteria - irrelevant articles should still receive low scores regardless of date
-- Consider the source of the article in relation to the question:
-  * For questions about specific regions or countries, prioritize sources from those regions
-  * For example, Canadian news sources are more relevant for questions about Canada than U.S. news sources
-  * International sources may be more relevant for global questions
+- Consider the relevance of the article title to the search query
+- The search query represents the specific information need
+- Consider the source of the article in relation to the topic:
+  * For topics about specific regions or countries, prioritize sources from those regions
+  * For example, Canadian news sources are more relevant for Canadian topics than U.S. news sources
+  * International sources may be more relevant for global topics
 - For rapidly evolving events (breaking news, ongoing crises, current developments), downweigh older news articles slightly:
   * Articles from the past 1-2 weeks should be given priority
   * Articles older than 1 month should be downweighed by 1-2 points if the event is rapidly evolving
@@ -117,13 +113,13 @@ When evaluating articles:
 
 Provide ONLY a numeric score between 0 and 10, with no explanation or additional text.`;
 
-    const userPrompt = `Question: ${question}
+    const userPrompt = `Search Query: ${query}
 
 Article Title: ${article.title}
 Article Date: ${article.date || article.published_date || 'Unknown date'}
 Article Source: ${article.source || article.source_name || article.publisher || 'Unknown source'}
 
-Rate the relevance of this article title to the question on a scale of 0-10:`;
+Rate the relevance of this article title to the search query on a scale of 0-10:`;
 
     try {
       const response = await this.llmProvider.generateCompletion(systemPrompt, userPrompt, {
@@ -140,42 +136,44 @@ Rate the relevance of this article title to the question on a scale of 0-10:`;
       }
 
       console.warn('Could not extract numeric score from LLM response:', response);
-      return this.rateArticleTitleRelevanceByKeywords(question, article);
+      return this.rateArticleTitleRelevanceByKeywords(article, query);
     } catch (error) {
       console.error('Error rating article title relevance with LLM:', error);
-      return this.rateArticleTitleRelevanceByKeywords(question, article);
+      return this.rateArticleTitleRelevanceByKeywords(article, query);
     }
   }
 
   /**
-   * Rate the relevance of an article title to a question using keyword matching
-   * @param {string} question - The question to evaluate relevance against
+   * Rate the relevance of an article title to a query using keyword matching
    * @param {Object} article - The article with title to evaluate
+   * @param {string} query - The search query used to find the article
    * @returns {number} - The relevance score (0-10)
    */
-  rateArticleTitleRelevanceByKeywords(question, article) {
+  rateArticleTitleRelevanceByKeywords(article, query) {
     // Simple keyword matching algorithm
     const title = article.title.toLowerCase();
-    const questionWords = question.toLowerCase()
+
+    // Process query words
+    const queryWords = query ? query.toLowerCase()
       .replace(/[.,?!;:()[\]{}'"]/g, '') // Remove punctuation
       .split(/\s+/) // Split by whitespace
-      .filter(word => word.length > 2 && !['the', 'and', 'for', 'with', 'what', 'when', 'where', 'why', 'how', 'will', 'does', 'did', 'has', 'have', 'had'].includes(word)); // Filter out common words and short words
+      .filter(word => word.length > 2 && !['the', 'and', 'for', 'with', 'what', 'when', 'where', 'why', 'how', 'will', 'does', 'did', 'has', 'have', 'had'].includes(word)) : []; // Filter out common words and short words
 
-    // Count how many question words appear in the title
-    let matchCount = 0;
-    for (const word of questionWords) {
+    // Count how many query words appear in the title
+    let queryMatchCount = 0;
+    for (const word of queryWords) {
       if (title.includes(word)) {
-        matchCount++;
+        queryMatchCount++;
       }
     }
 
     // Calculate score based on percentage of matched words
-    const matchPercentage = questionWords.length > 0 ? (matchCount / questionWords.length) : 0;
+    const queryMatchPercentage = queryWords.length > 0 ? (queryMatchCount / queryWords.length) : 0;
 
     // Convert to a 0-10 scale with some weighting to favor higher matches
-    const score = Math.min(10, Math.round(matchPercentage * 12)); // Slightly boost scores
+    const score = Math.min(10, Math.round(queryMatchPercentage * 12)); // Slightly boost scores
 
-    console.log(`Keyword relevance score for "${article.title}": ${score} (matched ${matchCount}/${questionWords.length} keywords)`);
+    console.log(`Keyword relevance score for "${article.title}": ${score} (matched ${queryMatchCount}/${queryWords.length} query keywords)`);
 
     return score;
   }
@@ -183,7 +181,6 @@ Rate the relevance of this article title to the question on a scale of 0-10:`;
   /**
    * Execute the news ranker with the given parameters
    * @param {Object} params - Parameters for the news ranker
-   * @param {string} params.question - The question to evaluate article title relevance against
    * @param {string} params.query - The search query for finding news articles
    * @param {string} params.start_date - The start date for the search (YYYY-MM-DD)
    * @param {string} params.end_date - The end date for the search (YYYY-MM-DD)
@@ -191,11 +188,7 @@ Rate the relevance of this article title to the question on a scale of 0-10:`;
    * @returns {Promise<Object>} - The ranked news articles
    */
   async execute(params = {}) {
-    const { question, query, start_date, end_date, top_k = 10 } = params;
-
-    if (!question) {
-      throw new Error('Question is required');
-    }
+    const { query, start_date, end_date, top_k = 10 } = params;
 
     if (!query) {
       throw new Error('Query is required');
@@ -235,10 +228,10 @@ Rate the relevance of this article title to the question on a scale of 0-10:`;
 
       console.log(`Found ${articles.length} articles, ranking them by title relevance now...`);
 
-      // Rate each article's title relevance to the question
+      // Rate each article's title relevance to the query
       const ratedArticles = await Promise.all(
         articles.map(async (article) => {
-          const relevanceScore = await this.rateArticleTitleRelevance(question, article);
+          const relevanceScore = await this.rateArticleTitleRelevance(article, query);
           return {
             ...article,
             relevance_score: relevanceScore
@@ -270,7 +263,6 @@ Rate the relevance of this article title to the question on a scale of 0-10:`;
       const finalArticles = dedupedArticles.slice(0, top_k);
 
       return {
-        question,
         query,
         articles: finalArticles
       };

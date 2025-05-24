@@ -110,9 +110,22 @@ class ForecastAgent extends BaseAgent {
       return 'No articles available.';
     }
 
+    // Get content limits from config or use defaults
+    const commonConfig = this.config?.agent?.common || {};
+    const newsContentLimit = commonConfig.newsContentLimit || 2000;
+    const wikipediaContentLimit = commonConfig.wikipediaContentLimit || 5000;
+
     return articles.map(article => {
       const fullText = article.text || article.content || article.body || '';
-      return `${this.formatArticle(article)}\nFull Content: ${fullText.substring(0, 2000)}${fullText.length > 2000 ? '...' : ''}`;
+
+      // Determine if this is a Wikipedia article
+      const isWikipediaArticle = article.type === 'wikipedia' ||
+        (article.shortId && article.shortId.startsWith('W'));
+
+      // Use appropriate content limit based on article type
+      const contentLimit = isWikipediaArticle ? wikipediaContentLimit : newsContentLimit;
+
+      return `${this.formatArticle(article)}\nFull Content: ${fullText.substring(0, contentLimit)}${fullText.length > contentLimit ? '...' : ''}`;
     }).join('\n\n');
   }
 

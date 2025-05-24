@@ -97,14 +97,12 @@ describe('NewsRankerTool', () => {
     it('should return the correct parameter schema', () => {
       const schema = newsRankerTool.getParameterSchema();
 
-      expect(schema).toHaveProperty('question');
       expect(schema).toHaveProperty('query');
       expect(schema).toHaveProperty('start_date');
       expect(schema).toHaveProperty('end_date');
       expect(schema).toHaveProperty('top_k');
       expect(schema).toHaveProperty('remove_duplicates');
 
-      expect(schema.question.required).toBe(true);
       expect(schema.query.required).toBe(true);
       expect(schema.start_date.required).toBe(true);
       expect(schema.end_date.required).toBe(true);
@@ -121,13 +119,13 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockResolvedValue('7')
       };
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(question, article);
+      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
 
       expect(newsRankerTool.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(score).toBe(7);
@@ -138,13 +136,13 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockResolvedValue('7')
       };
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      await newsRankerTool.rateArticleTitleRelevance(question, article);
+      await newsRankerTool.rateArticleTitleRelevance(article, query);
 
       // Get the system prompt that was passed to the LLM
       const systemPrompt = newsRankerTool.llmProvider.generateCompletion.mock.calls[0][0];
@@ -155,7 +153,7 @@ describe('NewsRankerTool', () => {
       expect(systemPrompt).toContain(`Today's date is ${formattedCurrentDate}`);
 
       // Check that the system prompt includes instructions about recency
-      expect(systemPrompt).toContain('Relevance to the question is the PRIMARY criteria');
+      expect(systemPrompt).toContain('Consider the relevance of the article title to the search query');
       expect(systemPrompt).toContain('For rapidly evolving events');
       expect(systemPrompt).toContain('downweigh older news articles slightly');
       expect(systemPrompt).toContain('Articles from the past 1-2 weeks should be given priority');
@@ -167,13 +165,13 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockResolvedValue('The relevance score is 8 out of 10.')
       };
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(question, article);
+      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
 
       expect(newsRankerTool.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(score).toBe(8);
@@ -184,13 +182,13 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockResolvedValue('7.5')
       };
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(question, article);
+      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
 
       expect(newsRankerTool.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(score).toBe(7.5);
@@ -201,13 +199,13 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockResolvedValue('12')
       };
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(question, article);
+      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
 
       expect(score).toBe(10);
     });
@@ -245,15 +243,15 @@ describe('NewsRankerTool', () => {
 
       newsRankerTool.rateArticleTitleRelevanceByKeywords = jest.fn().mockReturnValue(6);
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(question, article);
+      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
 
-      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(question, article);
+      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
       expect(score).toBe(6);
     });
 
@@ -264,15 +262,15 @@ describe('NewsRankerTool', () => {
 
       newsRankerTool.rateArticleTitleRelevanceByKeywords = jest.fn().mockReturnValue(5);
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(question, article);
+      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
 
-      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(question, article);
+      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
       expect(score).toBe(5);
     });
 
@@ -280,34 +278,34 @@ describe('NewsRankerTool', () => {
       newsRankerTool.llmProvider = null;
       newsRankerTool.rateArticleTitleRelevanceByKeywords = jest.fn().mockReturnValue(4);
 
-      const question = 'What is the impact of climate change?';
       const article = {
         title: 'New study reveals accelerating climate change impacts',
         date: '2025-01-01'
       };
+      const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(question, article);
+      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
 
-      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(question, article);
+      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
       expect(score).toBe(4);
     });
   });
 
   describe('rateArticleTitleRelevanceByKeywords', () => {
     it('should rate article titles based on keyword matching', () => {
-      const question = 'What is the impact of climate change on agriculture?';
       const article = {
         title: 'Climate change severely impacts global agriculture production'
       };
+      const query = 'climate change agriculture';
 
-      const score = newsRankerTool.rateArticleTitleRelevanceByKeywords(question, article);
+      const score = newsRankerTool.rateArticleTitleRelevanceByKeywords(article, query);
 
-      // The title contains 'climate', 'change', 'impacts', and 'agriculture' from the question
+      // The title contains 'climate', 'change', 'impacts', and 'agriculture' from the query
       expect(score).toBeGreaterThan(0);
     });
 
     it('should give higher scores to titles with more matching keywords', () => {
-      const question = 'What is the impact of climate change on agriculture?';
+      const query = 'climate change agriculture';
 
       const highMatchArticle = {
         title: 'Climate change severely impacts global agriculture production'
@@ -317,17 +315,17 @@ describe('NewsRankerTool', () => {
         title: 'Global warming affects food security'
       };
 
-      const highScore = newsRankerTool.rateArticleTitleRelevanceByKeywords(question, highMatchArticle);
-      const lowScore = newsRankerTool.rateArticleTitleRelevanceByKeywords(question, lowMatchArticle);
+      const highScore = newsRankerTool.rateArticleTitleRelevanceByKeywords(highMatchArticle, query);
+      const lowScore = newsRankerTool.rateArticleTitleRelevanceByKeywords(lowMatchArticle, query);
 
       expect(highScore).toBeGreaterThan(lowScore);
     });
 
     it('should handle empty titles', () => {
-      const question = 'What is the impact of climate change?';
       const article = { title: '' };
+      const query = 'climate change';
 
-      const score = newsRankerTool.rateArticleTitleRelevanceByKeywords(question, article);
+      const score = newsRankerTool.rateArticleTitleRelevanceByKeywords(article, query);
 
       expect(score).toBe(0);
     });
@@ -335,12 +333,12 @@ describe('NewsRankerTool', () => {
     it('should filter out common words and short words', () => {
       console.log = jest.fn(); // Mock console.log
 
-      const question = 'What is the impact of climate change?';
       const article = { title: 'The impact of climate change is significant' };
+      const query = 'climate change impact';
 
-      newsRankerTool.rateArticleTitleRelevanceByKeywords(question, article);
+      newsRankerTool.rateArticleTitleRelevanceByKeywords(article, query);
 
-      // Check that 'what', 'is', 'the', 'of' were filtered out
+      // Check that 'the', 'of', 'is' were filtered out
       const logMessage = console.log.mock.calls[0][0];
       expect(logMessage).toContain('matched');
 
@@ -434,7 +432,7 @@ describe('NewsRankerTool', () => {
       };
 
       // Mock the rateArticleTitleRelevance method
-      newsRankerTool.rateArticleTitleRelevance = jest.fn().mockImplementation((question, article) => {
+      newsRankerTool.rateArticleTitleRelevance = jest.fn().mockImplementation((article, query) => {
         if (article.title.toLowerCase().includes('article 1')) {
           return 8;
         } else {
@@ -448,7 +446,6 @@ describe('NewsRankerTool', () => {
 
     it('should remove duplicates when remove_duplicates is true', async () => {
       const result = await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -462,7 +459,6 @@ describe('NewsRankerTool', () => {
 
     it('should keep duplicates when remove_duplicates is false', async () => {
       const result = await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -479,7 +475,6 @@ describe('NewsRankerTool', () => {
       newsRankerTool.removeDuplicates = true;
 
       await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -495,7 +490,6 @@ describe('NewsRankerTool', () => {
       newsRankerTool.removeDuplicates = false;
 
       await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -507,25 +501,16 @@ describe('NewsRankerTool', () => {
 
     it('should throw an error when required parameters are missing', async () => {
       await expect(newsRankerTool.execute({
-        query: 'Test query',
-        start_date: '2025-01-01',
-        end_date: '2025-12-31'
-      })).rejects.toThrow('Question is required');
-
-      await expect(newsRankerTool.execute({
-        question: 'Test question',
         start_date: '2025-01-01',
         end_date: '2025-12-31'
       })).rejects.toThrow('Query is required');
 
       await expect(newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         end_date: '2025-12-31'
       })).rejects.toThrow('Start date is required');
 
       await expect(newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01'
       })).rejects.toThrow('End date is required');
@@ -533,7 +518,6 @@ describe('NewsRankerTool', () => {
 
     it('should sort articles by relevance score', async () => {
       const result = await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -559,7 +543,6 @@ describe('NewsRankerTool', () => {
       });
 
       const result = await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -576,7 +559,6 @@ describe('NewsRankerTool', () => {
       });
 
       const result = await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -595,7 +577,6 @@ describe('NewsRankerTool', () => {
       });
 
       const result = await newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31',
@@ -609,7 +590,6 @@ describe('NewsRankerTool', () => {
       newsRankerTool.newsSearchTool.execute.mockRejectedValueOnce(new Error('Search failed'));
 
       await expect(newsRankerTool.execute({
-        question: 'Test question',
         query: 'Test query',
         start_date: '2025-01-01',
         end_date: '2025-12-31'
