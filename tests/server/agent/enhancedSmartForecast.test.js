@@ -192,6 +192,9 @@ describe('EnhancedSmartForecastAgent', () => {
       const { systemPrompt, userPrompt } = agent.formatPrompt('Will it rain tomorrow?');
 
       expect(systemPrompt).toContain('You are an expert forecasting agent');
+      expect(systemPrompt).toContain('TODAY\'S DATE IS:');
+      expect(systemPrompt).toContain('When setting date ranges for QUERY_NEWS');
+      expect(systemPrompt).toContain('ALWAYS set both start_date and end_date parameters yourself');
       expect(userPrompt).toContain('Question: Will it rain tomorrow?');
       expect(userPrompt).not.toContain('news article');
     });
@@ -205,9 +208,21 @@ describe('EnhancedSmartForecastAgent', () => {
       const { systemPrompt, userPrompt } = agent.formatPrompt('Will it rain tomorrow?', articles);
 
       expect(systemPrompt).toContain('You are an expert forecasting agent');
+      expect(systemPrompt).toContain('TODAY\'S DATE IS:');
       expect(userPrompt).toContain('Currently Available Articles:');
       expect(userPrompt).toContain('Weather Report 1');
       expect(userPrompt).toContain('Weather Report 2');
+    });
+
+    test('should include current date in system prompt', () => {
+      const { systemPrompt } = agent.formatPrompt('Will it rain tomorrow?');
+
+      // Get current date for comparison
+      const currentDate = new Date();
+      const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+
+      expect(systemPrompt).toContain(`TODAY'S DATE IS: ${formattedCurrentDate}`);
+      expect(systemPrompt).toContain(`The end_date must not be after today's date (${formattedCurrentDate})`);
     });
 
     test('should format prompt with expanded articles containing full text', () => {
@@ -366,8 +381,8 @@ describe('EnhancedSmartForecastAgent', () => {
       });
 
       const articles = await agent.executeQueryNews(
-        { query: 'weather forecast' },
-        { originalQuestion: 'Will it rain tomorrow?', startDate: '2024-01-01', endDate: '2024-01-31' }
+        { query: 'weather forecast', start_date: '2024-01-01', end_date: '2024-01-31' },
+        { originalQuestion: 'Will it rain tomorrow?' }
       );
 
       expect(agent.executeTool).toHaveBeenCalledWith('news_ranker', expect.objectContaining({
@@ -388,8 +403,8 @@ describe('EnhancedSmartForecastAgent', () => {
       });
 
       const articles = await agent.executeQueryNews(
-        { query: 'weather forecast' },
-        { startDate: '2024-01-01', endDate: '2024-01-31' }
+        { query: 'weather forecast', start_date: '2024-01-01', end_date: '2024-01-31' },
+        {}
       );
 
       expect(agent.executeTool).toHaveBeenCalledWith('news_search', expect.objectContaining({
@@ -417,6 +432,64 @@ describe('EnhancedSmartForecastAgent', () => {
 
       // Restore console.error
       console.error = originalConsoleError;
+    });
+
+    test('should use default date range if not provided', async () => {
+      // Mock executeTool method
+      agent.executeTool = jest.fn().mockResolvedValue({
+        articles: mockNewsTool.articles
+      });
+
+      const articles = await agent.executeQueryNews(
+        { query: 'weather forecast' },
+        {}
+      );
+
+      // Should use default date range (1 month ago to today)
+      expect(agent.executeTool).toHaveBeenCalledWith('news_search', expect.objectContaining({
+        query: 'weather forecast',
+        start_date: expect.any(String),
+        end_date: expect.any(String)
+      }));
+
+      expect(articles).toEqual(mockNewsTool.articles);
+    });
+
+    test('should ensure end_date is not after today', async () => {
+      // Mock executeTool method
+      agent.executeTool = jest.fn().mockResolvedValue({
+        articles: mockNewsTool.articles
+      });
+
+      // Mock console.log to verify the warning message
+      const originalConsoleLog = console.log;
+      console.log = jest.fn();
+
+      // Get current date for comparison
+      const currentDate = new Date();
+      const futureDate = new Date(currentDate);
+      futureDate.setMonth(futureDate.getMonth() + 1); // 1 month in the future
+      const formattedFutureDate = `${futureDate.getFullYear()}-${futureDate.getMonth() + 1}-${futureDate.getDate()}`;
+
+      const articles = await agent.executeQueryNews(
+        { query: 'weather forecast', end_date: formattedFutureDate },
+        {}
+      );
+
+      // Should have logged a warning about the future date
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('End date'));
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('is after today'));
+
+      // Should have used today's date instead
+      expect(agent.executeTool).toHaveBeenCalledWith('news_search', expect.objectContaining({
+        query: 'weather forecast',
+        end_date: expect.not.stringMatching(formattedFutureDate)
+      }));
+
+      // Restore console.log
+      console.log = originalConsoleLog;
+
+      expect(articles).toEqual(mockNewsTool.articles);
     });
   });
 

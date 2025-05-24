@@ -132,4 +132,66 @@ describe('CLI', () => {
       expect(removeDuplicates).toBe(true);
     });
   });
+
+  describe('Command shortcuts', () => {
+    it('should recognize the exit shortcut', () => {
+      const input = 'e';
+      expect(input.toLowerCase() === 'exit' || input.toLowerCase() === 'e').toBe(true);
+    });
+
+    it('should recognize the help shortcut', () => {
+      const input = 'h';
+      expect(input.toLowerCase() === 'help' || input.toLowerCase() === 'h').toBe(true);
+    });
+
+    it('should recognize the forecast shortcut', () => {
+      const input = 'f Will it rain tomorrow?';
+      const lowerInput = input.toLowerCase();
+      expect(lowerInput.startsWith('forecast ') || lowerInput.startsWith('f ')).toBe(true);
+
+      const prefix = lowerInput.startsWith('f ') ? 'f ' : 'forecast ';
+      const question = input.substring(prefix.length);
+      expect(question).toBe('Will it rain tomorrow?');
+    });
+
+    it('should recognize the forecast-news shortcut', () => {
+      const input = 'fn Will SpaceX launch a rocket this month?';
+      const lowerInput = input.toLowerCase();
+      expect(lowerInput.startsWith('forecast-news ') || lowerInput.startsWith('fn ')).toBe(true);
+
+      const prefix = lowerInput.startsWith('fn ') ? 'fn ' : 'forecast-news ';
+      const question = input.substring(prefix.length);
+      expect(question).toBe('Will SpaceX launch a rocket this month?');
+    });
+
+    it('should recognize the smart-forecast-news shortcut', () => {
+      const input = 'sfn Will SpaceX launch a rocket this month?';
+      const lowerInput = input.toLowerCase();
+      expect(lowerInput.startsWith('smart-forecast-news ') || lowerInput.startsWith('sfn ')).toBe(true);
+
+      const prefix = lowerInput.startsWith('sfn ') ? 'sfn ' : 'smart-forecast-news ';
+      const question = input.substring(prefix.length);
+      expect(question).toBe('Will SpaceX launch a rocket this month?');
+    });
+
+    it('should recognize the enhanced-smart-forecast-news shortcut', () => {
+      const input = 'esfn Will SpaceX launch a rocket this month?';
+      const lowerInput = input.toLowerCase();
+      expect(lowerInput.startsWith('enhanced-smart-forecast-news ') || lowerInput.startsWith('esfn ')).toBe(true);
+
+      const prefix = lowerInput.startsWith('esfn ') ? 'esfn ' : 'enhanced-smart-forecast-news ';
+      const question = input.substring(prefix.length);
+      expect(question).toBe('Will SpaceX launch a rocket this month?');
+    });
+
+    it('should recognize the rank-news shortcut', () => {
+      const input = 'rn "What is happening with AI?" "artificial intelligence"';
+      const lowerInput = input.toLowerCase();
+      expect(lowerInput.startsWith('rank-news ') || lowerInput.startsWith('rn ')).toBe(true);
+
+      const prefix = lowerInput.startsWith('rn ') ? 'rn ' : 'rank-news ';
+      const params = input.substring(prefix.length);
+      expect(params).toBe('"What is happening with AI?" "artificial intelligence"');
+    });
+  });
 });

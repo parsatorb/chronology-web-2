@@ -76,7 +76,11 @@ class ForecastAgent extends BaseAgent {
     const relevanceScore = article.relevance_score ? ` - Relevance: ${article.relevance_score}/10` : '';
     const expanded = article.expanded ? ' [EXPANDED]' : '';
 
-    return `[${articleId}] ${article.title} (${dateStr})${relevanceScore}${expanded}`;
+    // Include source information if available
+    const source = article.source || article.source_domain || article.publisher || '';
+    const sourceInfo = source ? ` - Source: ${source}` : '';
+
+    return `[${articleId}] ${article.title} (${dateStr})${sourceInfo}${relevanceScore}${expanded}`;
   }
 
   /**

@@ -268,16 +268,25 @@ async function handleRankNews(context, rawInput) {
  */
 function displayHelp() {
   console.log('\nAvailable commands:');
-  console.log('  exit - Exit the CLI');
-  console.log('  help - Show this help message');
-  console.log('  forecast <question> - Make a forecast');
-  console.log('  forecast-news <question> [<start_date> <end_date>] - Make a forecast with news search');
-  console.log('  smart-forecast-news <question> [<start_date> <end_date>] - Make a smart forecast with news search');
-  console.log('  enhanced-smart-forecast-news <question> [<start_date> <end_date>] - Make an enhanced multi-round smart forecast');
+  console.log('  exit (e) - Exit the CLI');
+  console.log('  help (h) - Show this help message');
+  console.log('  forecast (f) <question> - Make a forecast');
+  console.log('  forecast-news (fn) <question> [<start_date> <end_date>] - Make a forecast with news search');
+  console.log('  smart-forecast-news (sfn) <question> [<start_date> <end_date>] - Make a smart forecast with news search');
+  console.log('  enhanced-smart-forecast-news (esfn) <question> [<start_date> <end_date>] - Make an enhanced multi-round smart forecast');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
-  console.log('  rank-news <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
+  console.log('  rank-news (rn) <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
   console.log('    (Use --no-duplicates to keep duplicate article titles)');
+  console.log('');
+  console.log('Shortcuts:');
+  console.log('  e - exit');
+  console.log('  h - help');
+  console.log('  f - forecast');
+  console.log('  fn - forecast-news');
+  console.log('  sfn - smart-forecast-news');
+  console.log('  esfn - enhanced-smart-forecast-news');
+  console.log('  rn - rank-news');
   console.log('');
 }
 
@@ -287,30 +296,52 @@ function displayHelp() {
  */
 function promptUser(context) {
   rl.question('> ', async (input) => {
-    if (input.toLowerCase() === 'exit') {
+    const lowerInput = input.toLowerCase();
+
+    // Exit command
+    if (lowerInput === 'exit' || lowerInput === 'e') {
       console.log('Goodbye!');
       rl.close();
       process.exit(0);
-    } else if (input.toLowerCase() === 'help') {
+    }
+    // Help command
+    else if (lowerInput === 'help' || lowerInput === 'h') {
       displayHelp();
       promptUser(context);
-    } else if (input.toLowerCase().startsWith('forecast-news ')) {
-      await handleForecastWithNews(context, input.substring('forecast-news '.length));
+    }
+    // Forecast with news command (fn)
+    else if (lowerInput.startsWith('forecast-news ') || lowerInput.startsWith('fn ')) {
+      const prefix = lowerInput.startsWith('fn ') ? 'fn ' : 'forecast-news ';
+      await handleForecastWithNews(context, input.substring(prefix.length));
       promptUser(context);
-    } else if (input.toLowerCase().startsWith('smart-forecast-news ')) {
-      await handleForecastWithNews(context, input.substring('smart-forecast-news '.length), true);
+    }
+    // Smart forecast with news command (sfn)
+    else if (lowerInput.startsWith('smart-forecast-news ') || lowerInput.startsWith('sfn ')) {
+      const prefix = lowerInput.startsWith('sfn ') ? 'sfn ' : 'smart-forecast-news ';
+      await handleForecastWithNews(context, input.substring(prefix.length), true);
       promptUser(context);
-    } else if (input.toLowerCase().startsWith('enhanced-smart-forecast-news ')) {
-      await handleEnhancedSmartForecastWithNews(context, input.substring('enhanced-smart-forecast-news '.length));
+    }
+    // Enhanced smart forecast with news command (esfn)
+    else if (lowerInput.startsWith('enhanced-smart-forecast-news ') || lowerInput.startsWith('esfn ')) {
+      const prefix = lowerInput.startsWith('esfn ') ? 'esfn ' : 'enhanced-smart-forecast-news ';
+      await handleEnhancedSmartForecastWithNews(context, input.substring(prefix.length));
       promptUser(context);
-    } else if (input.toLowerCase().startsWith('rank-news ')) {
-      await handleRankNews(context, input.substring('rank-news '.length));
+    }
+    // Rank news command (rn)
+    else if (lowerInput.startsWith('rank-news ') || lowerInput.startsWith('rn ')) {
+      const prefix = lowerInput.startsWith('rn ') ? 'rn ' : 'rank-news ';
+      await handleRankNews(context, input.substring(prefix.length));
       promptUser(context);
-    } else if (input.toLowerCase().startsWith('forecast ')) {
-      await handleForecast(context, input.substring('forecast '.length));
+    }
+    // Forecast command (f)
+    else if (lowerInput.startsWith('forecast ') || lowerInput.startsWith('f ')) {
+      const prefix = lowerInput.startsWith('f ') ? 'f ' : 'forecast ';
+      await handleForecast(context, input.substring(prefix.length));
       promptUser(context);
-    } else {
-      console.log('Unknown command. Type "help" for available commands.');
+    }
+    // Unknown command
+    else {
+      console.log('Unknown command. Type "help" or "h" for available commands.');
       promptUser(context);
     }
   });
@@ -393,14 +424,14 @@ async function initCLI() {
   };
 
   console.log('\n=== Forecast CLI ===');
-  console.log('Type "exit" to quit');
-  console.log('Type "help" for available commands');
-  console.log('Type "forecast <question>" to make a forecast');
-  console.log('Type "forecast-news <question> [<start_date> <end_date>]" to make a forecast with news search');
-  console.log('Type "smart-forecast-news <question> [<start_date> <end_date>]" to make a smart forecast with news search');
-  console.log('Type "enhanced-smart-forecast-news <question> [<start_date> <end_date>]" to make an enhanced multi-round smart forecast');
+  console.log('Type "exit" (or "e") to quit');
+  console.log('Type "help" (or "h") for available commands');
+  console.log('Type "forecast" (or "f") <question> to make a forecast');
+  console.log('Type "forecast-news" (or "fn") <question> [<start_date> <end_date>] to make a forecast with news search');
+  console.log('Type "smart-forecast-news" (or "sfn") <question> [<start_date> <end_date>] to make a smart forecast with news search');
+  console.log('Type "enhanced-smart-forecast-news" (or "esfn") <question> [<start_date> <end_date>] to make an enhanced multi-round smart forecast');
   console.log('  (If dates are omitted, defaults to 10 days ago until today)');
-  console.log('Type "rank-news <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates]" to rank news articles');
+  console.log('Type "rank-news" (or "rn") <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] to rank news articles');
   console.log('  (If dates are omitted, defaults to 10 days ago until today)');
   console.log('Example: forecast Will it rain tomorrow?');
   console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');

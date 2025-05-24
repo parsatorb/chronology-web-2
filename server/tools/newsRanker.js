@@ -92,10 +92,28 @@ class NewsRankerTool extends BaseTool {
       return this.rateArticleTitleRelevanceByKeywords(question, article);
     }
 
+    // Get current date for reference
+    const currentDate = new Date();
+    const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+
     const systemPrompt = `You are an expert at evaluating the relevance of news article titles to specific questions.
 Your task is to rate how relevant the given news article title is to the question on a scale of 0 to 10, where:
 - 0 means completely irrelevant
 - 10 means extremely relevant and directly addresses the question
+
+Today's date is ${formattedCurrentDate}.
+
+When evaluating articles:
+- Relevance to the question is the PRIMARY criteria - irrelevant articles should still receive low scores regardless of date
+- Consider the source of the article in relation to the question:
+  * For questions about specific regions or countries, prioritize sources from those regions
+  * For example, Canadian news sources are more relevant for questions about Canada than U.S. news sources
+  * International sources may be more relevant for global questions
+- For rapidly evolving events (breaking news, ongoing crises, current developments), downweigh older news articles slightly:
+  * Articles from the past 1-2 weeks should be given priority
+  * Articles older than 1 month should be downweighed by 1-2 points if the event is rapidly evolving
+- For events with limited news coverage or historical topics, treat recency as less important
+- When articles present contradictory information of similar relevance, prefer the more recent article
 
 Provide ONLY a numeric score between 0 and 10, with no explanation or additional text.`;
 
@@ -103,6 +121,7 @@ Provide ONLY a numeric score between 0 and 10, with no explanation or additional
 
 Article Title: ${article.title}
 Article Date: ${article.date || article.published_date || 'Unknown date'}
+Article Source: ${article.source || article.source_name || article.publisher || 'Unknown source'}
 
 Rate the relevance of this article title to the question on a scale of 0-10:`;
 

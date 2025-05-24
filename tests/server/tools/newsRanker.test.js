@@ -133,6 +133,35 @@ describe('NewsRankerTool', () => {
       expect(score).toBe(7);
     });
 
+    it('should include current date and recency instructions in the system prompt', async () => {
+      newsRankerTool.llmProvider = {
+        generateCompletion: jest.fn().mockResolvedValue('7')
+      };
+
+      const question = 'What is the impact of climate change?';
+      const article = {
+        title: 'New study reveals accelerating climate change impacts',
+        date: '2025-01-01'
+      };
+
+      await newsRankerTool.rateArticleTitleRelevance(question, article);
+
+      // Get the system prompt that was passed to the LLM
+      const systemPrompt = newsRankerTool.llmProvider.generateCompletion.mock.calls[0][0];
+
+      // Check that the system prompt includes the current date
+      const currentDate = new Date();
+      const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+      expect(systemPrompt).toContain(`Today's date is ${formattedCurrentDate}`);
+
+      // Check that the system prompt includes instructions about recency
+      expect(systemPrompt).toContain('Relevance to the question is the PRIMARY criteria');
+      expect(systemPrompt).toContain('For rapidly evolving events');
+      expect(systemPrompt).toContain('downweigh older news articles slightly');
+      expect(systemPrompt).toContain('Articles from the past 1-2 weeks should be given priority');
+      expect(systemPrompt).toContain('When articles present contradictory information of similar relevance, prefer the more recent article');
+    });
+
     it('should handle non-numeric LLM responses', async () => {
       newsRankerTool.llmProvider = {
         generateCompletion: jest.fn().mockResolvedValue('The relevance score is 8 out of 10.')

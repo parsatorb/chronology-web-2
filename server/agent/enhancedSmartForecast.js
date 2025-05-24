@@ -78,9 +78,17 @@ class EnhancedSmartForecastAgent extends SmartForecastAgent {
     let systemPrompt = '';
     let userPrompt = '';
 
+    // Get current date
+    const currentDate = new Date();
+    const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+
     // Action prompt for choosing next action
     systemPrompt = `You are an expert forecasting agent that can gather information before making predictions. You have ${this.maxRounds - options.round} rounds remaining.
 You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When making final forecast, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: "Yes: X%, No: Y%".
+
+TODAY'S DATE IS: ${formattedCurrentDate}
+
+IMPORTANT: Always consider the current date when making forecasts. For questions about future events, assess how much time remains until the event date. For questions about past events, consider how much time has passed since the event.
 
 Available actions:
 1. QUERY_NEWS: Search for news articles with a new query
@@ -94,11 +102,26 @@ Respond with a JSON object in this format (replace the example values with your 
   "action": "QUERY_NEWS" | "EXPAND_ARTICLES" | "MAKE_FORECAST",
   "reasoning": "Brief explanation of why you chose this action",
   "parameters": {
-    // For QUERY_NEWS: { "query": "search terms" }
+    // For QUERY_NEWS: { 
+    //   "query": "search terms",
+    //   "start_date": "YYYY-MM-DD", // You SHOULD set this date range parameter
+    //   "end_date": "YYYY-MM-DD"    // You SHOULD set this date range parameter
+    // }
     // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", ...] }
     // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
   }
-}`;
+}
+
+When setting date ranges for QUERY_NEWS:
+- ALWAYS set both start_date and end_date parameters yourself
+- The end_date must not be after today's date (${formattedCurrentDate})
+- Choose date ranges based on the forecasting question's time context
+- For rapidly evolving events (e.g., breaking news, ongoing crises), use very tight ranges (1-2 weeks)
+- For standard recent events, use a moderate range (e.g., last 1-3 months)
+- For events with limited news coverage, use broader ranges (3-6 months or more)
+- For historical trends or long-term forecasts, use a wider range (6-12 months)
+- For questions about specific events, focus on dates surrounding those events
+- When articles present contradictory information, prefer more recent articles`;
 
     const articlesText = this.formatArticlesWithShortIds(articles || []);
 
@@ -108,8 +131,19 @@ Respond with a JSON object in this format (replace the example values with your 
       historyText = 'Previous Actions:\n' + options.decisionHistory.map(decision => {
         let paramText = '';
         if (decision.parameters) {
-          if (decision.action === 'QUERY_NEWS' && decision.parameters.query) {
-            paramText = ` (query: "${decision.parameters.query}")`;
+          if (decision.action === 'QUERY_NEWS') {
+            let queryText = decision.parameters.query ? `query: "${decision.parameters.query}"` : '';
+            let dateRangeText = '';
+
+            if (decision.parameters.start_date && decision.parameters.end_date) {
+              dateRangeText = `, date range: ${decision.parameters.start_date} to ${decision.parameters.end_date}`;
+            } else if (decision.parameters.start_date) {
+              dateRangeText = `, from: ${decision.parameters.start_date}`;
+            } else if (decision.parameters.end_date) {
+              dateRangeText = `, until: ${decision.parameters.end_date}`;
+            }
+
+            paramText = ` (${queryText}${dateRangeText})`;
           } else if (decision.action === 'EXPAND_ARTICLES' && decision.parameters.article_ids) {
             paramText = ` (articles: ${decision.parameters.article_ids.join(', ')})`;
           } else if (decision.action === 'MAKE_FORECAST' && (decision.parameters.Yes !== undefined || decision.parameters.No !== undefined)) {
@@ -226,8 +260,30 @@ What action would you like to take next?`;
    * @returns {Promise<Array<Object>>} - New articles found
    */
   async executeQueryNews(parameters, options) {
-    const { query } = parameters;
+    const { query, start_date, end_date } = parameters;
     console.log(`Executing QUERY_NEWS with query: ${query}`);
+
+    // Get current date for default end_date if not provided
+    const currentDate = new Date();
+    const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+
+    // Use agent-provided dates if available, otherwise fall back to options or defaults
+    // Default start date is 1 month ago if not specified
+    const defaultStartDate = new Date(currentDate);
+    defaultStartDate.setMonth(defaultStartDate.getMonth() - 1);
+    const formattedDefaultStartDate = `${defaultStartDate.getFullYear()}-${defaultStartDate.getMonth() + 1}-${defaultStartDate.getDate()}`;
+
+    const startDate = start_date || options.startDate || formattedDefaultStartDate;
+
+    // Ensure end_date is not after today
+    let endDate = end_date || options.endDate || formattedCurrentDate;
+    const endDateObj = new Date(endDate);
+    if (endDateObj > currentDate) {
+      console.log(`End date ${endDate} is after today, using today's date instead`);
+      endDate = formattedCurrentDate;
+    }
+
+    console.log(`Using date range: ${startDate} to ${endDate}`);
 
     try {
       // Use the current round number as the query number
@@ -238,8 +294,8 @@ What action would you like to take next?`;
         const rankerResult = await this.executeTool('news_ranker', {
           question: options.originalQuestion,
           query: query,
-          start_date: options.startDate,
-          end_date: options.endDate,
+          start_date: startDate,
+          end_date: endDate,
           top_k: options.topK || 10,
           remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : true
         });
@@ -257,8 +313,8 @@ What action would you like to take next?`;
       else if (this.tools.news_search) {
         const newsResult = await this.executeTool('news_search', {
           query: query,
-          start_date: options.startDate,
-          end_date: options.endDate,
+          start_date: startDate,
+          end_date: endDate,
           top_k: options.topK || 20
         });
 
@@ -384,6 +440,7 @@ What action would you like to take next?`;
 
       console.log(`Action chosen: ${actionData.action}`);
       console.log(`Reasoning: ${actionData.reasoning}`);
+      console.log(`Parameters: ${JSON.stringify(actionData.parameters)}`);
 
       decisionHistory.push({
         round: this.currentRound,
@@ -418,6 +475,7 @@ What action would you like to take next?`;
 
         case 'MAKE_FORECAST':
           finalForecast = await this.executeMakeForecast(question, allArticles, actionData);
+          // console.log(`Final forecast made: ${JSON.stringify(finalForecast)}`);
           console.log('Forecast completed');
           // Break out of the loop since we have our final forecast
           break;
