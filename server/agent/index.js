@@ -5,6 +5,7 @@
 const BaseAgent = require('./base');
 const ForecastAgent = require('./forecast');
 const SmartForecastAgent = require('./smartForecast');
+const EnhancedSmartForecastAgent = require('./enhancedSmartForecast');
 
 /**
  * Agent registry that maps agent types to their classes
@@ -12,7 +13,8 @@ const SmartForecastAgent = require('./smartForecast');
 const agentRegistry = {
   base: BaseAgent,
   forecast: ForecastAgent,
-  smart_forecast: SmartForecastAgent
+  smart_forecast: SmartForecastAgent,
+  enhanced_smart_forecast: EnhancedSmartForecastAgent
 };
 
 /**
@@ -59,5 +61,6 @@ module.exports = {
   registerAgent,
   BaseAgent,
   ForecastAgent,
-  SmartForecastAgent
+  SmartForecastAgent,
+  EnhancedSmartForecastAgent
 };

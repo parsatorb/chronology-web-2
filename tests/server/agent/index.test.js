@@ -106,7 +106,8 @@ describe('Agent Index', () => {
       expect(availableAgents).toContain('base');
       expect(availableAgents).toContain('forecast');
       expect(availableAgents).toContain('smart_forecast');
-      expect(availableAgents.length).toBe(3); // Make sure we have exactly these 3 types
+      expect(availableAgents).toContain('enhanced_smart_forecast');
+      expect(availableAgents.length).toBe(4); // Now we have 4 agent types
     });
   });
 

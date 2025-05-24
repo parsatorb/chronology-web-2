@@ -100,7 +100,7 @@ Search Query:`;
             start_date: options.startDate,
             end_date: options.endDate,
             top_k: options.topK || 10,
-            remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : undefined
+            remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : true
           });
 
           articles = rankerResult.articles || [];

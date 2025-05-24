@@ -121,10 +121,7 @@ async function handleForecastWithNews(context, rawInput, isSmart = false) {
     if (result.articles && result.articles.length > 0) {
       console.log('\nRelevant articles:');
       result.articles.forEach((article, index) => {
-        const date = new Date(Date.parse(article.date));
-        const dateStr = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-        const score = (isSmart && article.relevance_score) ? ` [Score: ${article.relevance_score.toFixed(1)}]` : '';
-        console.log(`${index + 1}. [${dateStr}]${score} ${article.title}`);
+        console.log(`${index + 1}. ${agent.formatArticle(article, `A${index + 1}`)}`);
       });
     } else {
       console.log('\nNo relevant articles found.');
@@ -134,6 +131,48 @@ async function handleForecastWithNews(context, rawInput, isSmart = false) {
     console.log(result.forecast);
   } catch (error) {
     console.error(`Error making ${forecastType}:`, error);
+  }
+}
+
+/**
+ * Handle enhanced smart forecast with news command
+ * @param {Object} context - The CLI context
+ * @param {string} rawInput - The raw input without the command prefix
+ */
+async function handleEnhancedSmartForecastWithNews(context, rawInput) {
+  const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput);
+
+  console.log(`Making enhanced smart forecast with news search: "${question}"`);
+  console.log(`Date range: ${startDate} to ${endDate}`);
+  console.log(usingDefaultDates ? '(Using default date range)' : '(Using provided date range)');
+
+  try {
+    const result = await context.agents.enhancedSmartForecast.process(question, {
+      startDate,
+      endDate,
+      topK: 20
+    });
+
+    // Display decision history
+    console.log('\nDecision History:');
+    result.decision_history.forEach((decision) => {
+      console.log(`Round ${decision.round}: ${decision.action} - ${decision.reasoning}`);
+    });
+
+    // Display articles if available
+    if (result.articles && result.articles.length > 0) {
+      console.log('\nRelevant articles:');
+      result.articles.forEach((article, index) => {
+        console.log(`${index + 1}. ${context.agents.enhancedSmartForecast.formatArticle(article, `A${index + 1}`)}`);
+      });
+    } else {
+      console.log('\nNo relevant articles found.');
+    }
+
+    console.log(`\nEnhanced Smart Forecast (used ${result.rounds_used}/${result.max_rounds} rounds):`);
+    console.log(result.forecast);
+  } catch (error) {
+    console.error('Error making enhanced smart forecast:', error);
   }
 }
 
@@ -211,8 +250,8 @@ async function handleRankNews(context, rawInput) {
       console.log('No articles found.');
     } else {
       result.articles.forEach((article, index) => {
-        console.log(`${index + 1}. [Score: ${article.relevance_score.toFixed(1)}] ${article.title}`);
-        console.log(`   Date: ${article.date || article.published_date || 'Unknown'}`);
+        // Use the forecast agent's formatArticle method
+        console.log(`${index + 1}. ${context.agents.forecast.formatArticle(article, `A${index + 1}`)}`);
         console.log(`   URL: ${article.url || 'No URL available'}`);
         console.log('');
       });
@@ -234,6 +273,7 @@ function displayHelp() {
   console.log('  forecast <question> - Make a forecast');
   console.log('  forecast-news <question> [<start_date> <end_date>] - Make a forecast with news search');
   console.log('  smart-forecast-news <question> [<start_date> <end_date>] - Make a smart forecast with news search');
+  console.log('  enhanced-smart-forecast-news <question> [<start_date> <end_date>] - Make an enhanced multi-round smart forecast');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
   console.log('  rank-news <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
@@ -259,6 +299,9 @@ function promptUser(context) {
       promptUser(context);
     } else if (input.toLowerCase().startsWith('smart-forecast-news ')) {
       await handleForecastWithNews(context, input.substring('smart-forecast-news '.length), true);
+      promptUser(context);
+    } else if (input.toLowerCase().startsWith('enhanced-smart-forecast-news ')) {
+      await handleEnhancedSmartForecastWithNews(context, input.substring('enhanced-smart-forecast-news '.length));
       promptUser(context);
     } else if (input.toLowerCase().startsWith('rank-news ')) {
       await handleRankNews(context, input.substring('rank-news '.length));
@@ -326,11 +369,23 @@ async function initCLI() {
     tools
   );
 
+  const enhancedSmartForecastAgent = await createAgent(
+    'enhanced_smart_forecast',
+    config.agent.enhanced_smart_forecast || {
+      maxRounds: 5,
+      temperature: 0.3,
+      max_tokens: 500
+    },
+    llmProvider,
+    tools
+  );
+
   // Create CLI context
   const cliContext = {
     agents: {
       forecast: forecastAgent,
-      smartForecast: smartForecastAgent
+      smartForecast: smartForecastAgent,
+      enhancedSmartForecast: enhancedSmartForecastAgent
     },
     tools: tools,
     llmProvider: llmProvider,
@@ -343,12 +398,14 @@ async function initCLI() {
   console.log('Type "forecast <question>" to make a forecast');
   console.log('Type "forecast-news <question> [<start_date> <end_date>]" to make a forecast with news search');
   console.log('Type "smart-forecast-news <question> [<start_date> <end_date>]" to make a smart forecast with news search');
+  console.log('Type "enhanced-smart-forecast-news <question> [<start_date> <end_date>]" to make an enhanced multi-round smart forecast');
   console.log('  (If dates are omitted, defaults to 10 days ago until today)');
   console.log('Type "rank-news <question> <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates]" to rank news articles');
   console.log('  (If dates are omitted, defaults to 10 days ago until today)');
   console.log('Example: forecast Will it rain tomorrow?');
   console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');
   console.log('Example: smart-forecast-news Will SpaceX launch a rocket this month?');
+  console.log('Example: enhanced-smart-forecast-news Will SpaceX launch a rocket this month?');
   console.log('Example: rank-news "What\'s happening with climate change?" "climate change" 2023-01-01 2023-12-31 --top_k 5');
   console.log('Example: rank-news "What\'s happening with SpaceX?" "SpaceX rocket" --no-duplicates');
   console.log('');

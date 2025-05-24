@@ -142,6 +142,19 @@ describe('SmartForecastAgent', () => {
       }));
     });
 
+    it('should default removeDuplicates to true when not specified', async () => {
+      await smartForecastAgent.process('Will SpaceX launch a rocket this month?', {
+        useNews: true,
+        startDate: '2025-01-01',
+        endDate: '2025-12-31'
+        // removeDuplicates not specified
+      });
+
+      expect(smartForecastAgent.executeTool).toHaveBeenCalledWith('news_ranker', expect.objectContaining({
+        remove_duplicates: true
+      }));
+    });
+
     it('should fall back to news_search if news_ranker is not available', async () => {
       // Remove the news_ranker tool
       delete mockTools.news_ranker;

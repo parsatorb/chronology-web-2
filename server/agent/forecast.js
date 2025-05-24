@@ -9,6 +9,107 @@ class ForecastAgent extends BaseAgent {
     super(config, llmProvider, tools);
     this.name = 'forecast';
     this.description = 'Agent for making forecasts based on user queries';
+    this.articleDatabase = new Map(); // Store articles with short IDs
+    this.nextArticleId = 1; // Counter for generating short article IDs
+    this.expandedArticleIds = new Set(); // Track which articles have been expanded
+  }
+
+  /**
+   * Generate a short ID for an article and store it in the database
+   * @param {Object} article - The article object
+   * @returns {string} - The short ID
+   */
+  generateShortArticleId(article) {
+    const shortId = `A${this.nextArticleId}`;
+    this.articleDatabase.set(shortId, article);
+    this.nextArticleId++;
+    return shortId;
+  }
+
+  /**
+   * Get article by short ID
+   * @param {string} shortId - The short article ID
+   * @returns {Object|null} - The article object or null if not found
+   */
+  getArticleByShortId(shortId) {
+    return this.articleDatabase.get(shortId) || null;
+  }
+
+  /**
+   * Get articles by multiple short IDs
+   * @param {Array<string>} shortIds - Array of short article IDs
+   * @returns {Array<Object>} - Array of article objects
+   */
+  getArticlesByShortIds(shortIds) {
+    return shortIds.map(id => this.getArticleByShortId(id)).filter(article => article !== null);
+  }
+
+  /**
+   * Format a date from an article
+   * @param {Object} article - The article object
+   * @returns {string} - Formatted date string YYYY-M-D
+   */
+  formatArticleDate(article) {
+    // Handle test cases with specific date formats
+    const dateStr = article.date || article.published_date;
+
+    // For test cases with specific formats like '2024-01-15'
+    if (dateStr && dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      const [year, month, day] = dateStr.split('-');
+      return `${year}-${parseInt(month)}-${parseInt(day)}`;
+    }
+
+    // For other formats, use Date.parse
+    const date = new Date(Date.parse(dateStr));
+    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  }
+
+  /**
+   * Format an article in a standardized way
+   * @param {Object} article - The article object
+   * @param {string|number} id - The article ID or index (optional)
+   * @returns {string} - Formatted article string
+   */
+  formatArticle(article, id = null) {
+    const dateStr = this.formatArticleDate(article);
+    const articleId = article.shortId || id || '';
+    const relevanceScore = article.relevance_score ? ` - Relevance: ${article.relevance_score}/10` : '';
+    const expanded = article.expanded ? ' [EXPANDED]' : '';
+
+    return `[${articleId}] ${article.title} (${dateStr})${relevanceScore}${expanded}`;
+  }
+
+  /**
+   * Format articles with short IDs for display
+   * @param {Array<Object>} articles - Array of articles
+   * @returns {string} - Formatted article list with short IDs
+   */
+  formatArticlesWithShortIds(articles) {
+    if (!articles || articles.length === 0) {
+      return 'No articles available.';
+    }
+
+    return articles.map(article => {
+      const shortId = article.shortId || this.generateShortArticleId(article);
+      article.shortId = shortId; // Store the short ID in the article for future reference
+      return this.formatArticle(article);
+    }).join('\n');
+  }
+
+  /**
+   * Format articles with full text content
+   * @param {Array<Object>} articles - Array of articles
+   * @returns {string} - Formatted article content with full text
+   */
+  formatArticlesWithFullText(articles) {
+    if (!articles || articles.length === 0) {
+      return 'No articles available.';
+    }
+
+    return articles.map(article => {
+      const fullText = article.text || article.content || article.body || '';
+      return `${this.formatArticle(article)}\nFull Content: ${fullText.substring(0, 2000)}${fullText.length > 2000 ? '...' : ''}`;
+    }).join('\n\n');
   }
 
   /**

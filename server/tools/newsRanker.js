@@ -227,11 +227,12 @@ Rate the relevance of this article title to the question on a scale of 0-10:`;
         })
       );
 
-      // Sort articles by relevance score (highest first)
+      // Sort articles by relevance score (highest first) and filter out articles with 0.0 relevance score
       const rankedArticles = ratedArticles
+        .filter(article => article.relevance_score > 0)
         .sort((a, b) => b.relevance_score - a.relevance_score);
 
-      // No test code here
+      console.log(`Filtered out ${ratedArticles.length - rankedArticles.length} articles with 0.0 relevance score`);
 
       // Remove duplicate articles based on title if configured to do so
       let dedupedArticles;
