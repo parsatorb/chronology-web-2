@@ -21,8 +21,8 @@ describe('ForecastAgent', () => {
       news_search: {
         execute: jest.fn().mockResolvedValue({
           articles: [
-            { title: 'Article 1', content: 'Content 1' },
-            { title: 'Article 2', content: 'Content 2' }
+            { title: 'Article 1', text: 'Content 1' },
+            { title: 'Article 2', text: 'Content 2' }
           ]
         })
       }
@@ -209,12 +209,12 @@ describe('ForecastAgent', () => {
         {
           title: 'Article 2',
           date: '2024-01-02',
-          content: 'This is the full content of article 2.'
+          text: 'This is the full content of article 2.'
         },
         {
           title: 'Article 3',
           date: '2024-01-03',
-          body: 'This is the full content of article 3.'
+          text: 'This is the full content of article 3.'
         }
       ];
 

@@ -116,7 +116,8 @@ class ForecastAgent extends BaseAgent {
     const wikipediaContentLimit = commonConfig.wikipediaContentLimit || 5000;
 
     return articles.map(article => {
-      const fullText = article.text || article.content || article.body || '';
+      // Check for text content in various properties
+      const fullText = article.text || '';
 
       // Determine if this is a Wikipedia article
       const isWikipediaArticle = article.type === 'wikipedia' ||

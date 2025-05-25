@@ -15,8 +15,8 @@ mockForecastAgent.process.mockImplementation(async (question, options) => {
     return {
       forecast: 'Test forecast with news',
       articles: [
-        { title: 'Article 1', content: 'Content 1' },
-        { title: 'Article 2', content: 'Content 2' }
+        { title: 'Article 1', text: 'Content 1' },
+        { title: 'Article 2', text: 'Content 2' }
       ],
       question
     };
@@ -33,8 +33,8 @@ mockSmartForecastAgent.process.mockImplementation(async (question) => {
     forecast: 'Smart test forecast',
     query: 'Generated search query',
     articles: [
-      { title: 'Smart Article 1', content: 'Smart Content 1' },
-      { title: 'Smart Article 2', content: 'Smart Content 2' }
+      { title: 'Smart Article 1', text: 'Smart Content 1' },
+      { title: 'Smart Article 2', text: 'Smart Content 2' }
     ],
     question
   };
@@ -173,8 +173,8 @@ describe('Forecast API', () => {
         forecast: 'Test forecast with news',
         search_result: {
           results: [
-            { title: 'Article 1', content: 'Content 1' },
-            { title: 'Article 2', content: 'Content 2' }
+            { title: 'Article 1', text: 'Content 1' },
+            { title: 'Article 2', text: 'Content 2' }
           ]
         }
       });
@@ -252,8 +252,8 @@ describe('Forecast API', () => {
         search_query: 'Generated search query',
         search_result: {
           results: [
-            { title: 'Smart Article 1', content: 'Smart Content 1' },
-            { title: 'Smart Article 2', content: 'Smart Content 2' }
+            { title: 'Smart Article 1', text: 'Smart Content 1' },
+            { title: 'Smart Article 2', text: 'Smart Content 2' }
           ]
         }
       });

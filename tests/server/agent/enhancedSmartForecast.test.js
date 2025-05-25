@@ -509,8 +509,6 @@ describe('EnhancedSmartForecastAgent', () => {
       expect(expandedArticles[1].title).toBe('Article 2');
       expect(expandedArticles[0].expanded).toBe(true);
       expect(expandedArticles[1].expanded).toBe(true);
-      expect(expandedArticles[0].full_text_available).toBe(true);
-      expect(expandedArticles[1].full_text_available).toBe(true);
     });
 
     test('should skip already expanded articles', async () => {

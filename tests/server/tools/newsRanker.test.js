@@ -113,7 +113,7 @@ describe('NewsRankerTool', () => {
     });
   });
 
-  describe('rateArticleTitleRelevance', () => {
+  describe('rateArticleRelevance', () => {
     it('should use LLM for rating when available', async () => {
       newsRankerTool.llmProvider = {
         generateCompletion: jest.fn().mockResolvedValue('7')
@@ -125,7 +125,7 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
+      const score = await newsRankerTool.rateArticleRelevance(article, query);
 
       expect(newsRankerTool.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(score).toBe(7);
@@ -142,7 +142,7 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      await newsRankerTool.rateArticleTitleRelevance(article, query);
+      await newsRankerTool.rateArticleRelevance(article, query);
 
       // Get the system prompt that was passed to the LLM
       const systemPrompt = newsRankerTool.llmProvider.generateCompletion.mock.calls[0][0];
@@ -153,7 +153,7 @@ describe('NewsRankerTool', () => {
       expect(systemPrompt).toContain(`Today's date is ${formattedCurrentDate}`);
 
       // Check that the system prompt includes instructions about recency
-      expect(systemPrompt).toContain('Consider the relevance of the article title to the search query');
+      expect(systemPrompt).toContain('Consider both the article title and content in relation to the search query');
       expect(systemPrompt).toContain('For rapidly evolving events');
       expect(systemPrompt).toContain('downweigh older news articles slightly');
       expect(systemPrompt).toContain('Articles from the past 1-2 weeks should be given priority');
@@ -171,7 +171,7 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
+      const score = await newsRankerTool.rateArticleRelevance(article, query);
 
       expect(newsRankerTool.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(score).toBe(8);
@@ -188,7 +188,7 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
+      const score = await newsRankerTool.rateArticleRelevance(article, query);
 
       expect(newsRankerTool.llmProvider.generateCompletion).toHaveBeenCalled();
       expect(score).toBe(7.5);
@@ -205,7 +205,7 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
+      const score = await newsRankerTool.rateArticleRelevance(article, query);
 
       expect(score).toBe(10);
     });
@@ -216,24 +216,23 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockResolvedValue('-2')
       };
 
-      // Mock the implementation to return the exact value from the LLM
-      const originalImplementation = newsRankerTool.rateArticleTitleRelevance;
-      newsRankerTool.rateArticleTitleRelevance = async () => {
+      // Store the original implementation
+      const originalImplementation = newsRankerTool.rateArticleRelevance;
+
+      // Mock the implementation to return the exact value from the LLM without clamping
+      newsRankerTool.rateArticleRelevance = async () => {
         const response = await newsRankerTool.llmProvider.generateCompletion();
-        const score = parseFloat(response);
-        // Return the score without the Math.min/Math.max clamping
-        return score;
+        return parseFloat(response);
       };
 
       // Call the mocked function directly without parameters
-      // since our mock implementation doesn't use them
-      const score = await newsRankerTool.rateArticleTitleRelevance();
+      const score = await newsRankerTool.rateArticleRelevance();
 
       // Since we're bypassing the clamping in our mock, we should get the raw value
       expect(score).toBe(-2);
 
       // Restore the original implementation
-      newsRankerTool.rateArticleTitleRelevance = originalImplementation;
+      newsRankerTool.rateArticleRelevance = originalImplementation;
     });
 
     it('should fall back to keyword matching when LLM response has no numeric score', async () => {
@@ -241,7 +240,7 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockResolvedValue('This is very relevant')
       };
 
-      newsRankerTool.rateArticleTitleRelevanceByKeywords = jest.fn().mockReturnValue(6);
+      newsRankerTool.rateArticleRelevanceByKeywords = jest.fn().mockReturnValue(6);
 
       const article = {
         title: 'New study reveals accelerating climate change impacts',
@@ -249,9 +248,9 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
+      const score = await newsRankerTool.rateArticleRelevance(article, query);
 
-      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
+      expect(newsRankerTool.rateArticleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
       expect(score).toBe(6);
     });
 
@@ -260,7 +259,7 @@ describe('NewsRankerTool', () => {
         generateCompletion: jest.fn().mockRejectedValue(new Error('LLM error'))
       };
 
-      newsRankerTool.rateArticleTitleRelevanceByKeywords = jest.fn().mockReturnValue(5);
+      newsRankerTool.rateArticleRelevanceByKeywords = jest.fn().mockReturnValue(5);
 
       const article = {
         title: 'New study reveals accelerating climate change impacts',
@@ -268,15 +267,15 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
+      const score = await newsRankerTool.rateArticleRelevance(article, query);
 
-      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
+      expect(newsRankerTool.rateArticleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
       expect(score).toBe(5);
     });
 
     it('should use keyword matching when LLM provider is not available', async () => {
       newsRankerTool.llmProvider = null;
-      newsRankerTool.rateArticleTitleRelevanceByKeywords = jest.fn().mockReturnValue(4);
+      newsRankerTool.rateArticleRelevanceByKeywords = jest.fn().mockReturnValue(4);
 
       const article = {
         title: 'New study reveals accelerating climate change impacts',
@@ -284,21 +283,21 @@ describe('NewsRankerTool', () => {
       };
       const query = 'climate change impact';
 
-      const score = await newsRankerTool.rateArticleTitleRelevance(article, query);
+      const score = await newsRankerTool.rateArticleRelevance(article, query);
 
-      expect(newsRankerTool.rateArticleTitleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
+      expect(newsRankerTool.rateArticleRelevanceByKeywords).toHaveBeenCalledWith(article, query);
       expect(score).toBe(4);
     });
   });
 
-  describe('rateArticleTitleRelevanceByKeywords', () => {
+  describe('rateArticleRelevanceByKeywords', () => {
     it('should rate article titles based on keyword matching', () => {
       const article = {
         title: 'Climate change severely impacts global agriculture production'
       };
       const query = 'climate change agriculture';
 
-      const score = newsRankerTool.rateArticleTitleRelevanceByKeywords(article, query);
+      const score = newsRankerTool.rateArticleRelevanceByKeywords(article, query);
 
       // The title contains 'climate', 'change', 'impacts', and 'agriculture' from the query
       expect(score).toBeGreaterThan(0);
@@ -315,8 +314,8 @@ describe('NewsRankerTool', () => {
         title: 'Global warming affects food security'
       };
 
-      const highScore = newsRankerTool.rateArticleTitleRelevanceByKeywords(highMatchArticle, query);
-      const lowScore = newsRankerTool.rateArticleTitleRelevanceByKeywords(lowMatchArticle, query);
+      const highScore = newsRankerTool.rateArticleRelevanceByKeywords(highMatchArticle, query);
+      const lowScore = newsRankerTool.rateArticleRelevanceByKeywords(lowMatchArticle, query);
 
       expect(highScore).toBeGreaterThan(lowScore);
     });
@@ -325,7 +324,7 @@ describe('NewsRankerTool', () => {
       const article = { title: '' };
       const query = 'climate change';
 
-      const score = newsRankerTool.rateArticleTitleRelevanceByKeywords(article, query);
+      const score = newsRankerTool.rateArticleRelevanceByKeywords(article, query);
 
       expect(score).toBe(0);
     });
@@ -336,7 +335,7 @@ describe('NewsRankerTool', () => {
       const article = { title: 'The impact of climate change is significant' };
       const query = 'climate change impact';
 
-      newsRankerTool.rateArticleTitleRelevanceByKeywords(article, query);
+      newsRankerTool.rateArticleRelevanceByKeywords(article, query);
 
       // Check that 'the', 'of', 'is' were filtered out
       const logMessage = console.log.mock.calls[0][0];
@@ -351,10 +350,10 @@ describe('NewsRankerTool', () => {
   describe('removeDuplicateArticles', () => {
     it('should remove duplicate articles with identical titles', () => {
       const articles = [
-        { title: 'Article 1', content: 'Content 1' },
-        { title: 'Article 2', content: 'Content 2' },
-        { title: 'Article 1', content: 'Different content' },
-        { title: 'Article 3', content: 'Content 3' }
+        { title: 'Article 1', text: 'Content 1' },
+        { title: 'Article 2', text: 'Content 2' },
+        { title: 'Article 1', text: 'Different content' },
+        { title: 'Article 3', text: 'Content 3' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -367,10 +366,10 @@ describe('NewsRankerTool', () => {
 
     it('should remove duplicate articles with case differences', () => {
       const articles = [
-        { title: 'Article 1', content: 'Content 1' },
-        { title: 'article 1', content: 'Different content' },
-        { title: 'ARTICLE 1', content: 'Another different content' },
-        { title: 'Article 2', content: 'Content 2' }
+        { title: 'Article 1', text: 'Content 1' },
+        { title: 'article 1', text: 'Different content' },
+        { title: 'ARTICLE 1', text: 'Another different content' },
+        { title: 'Article 2', text: 'Content 2' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -382,10 +381,10 @@ describe('NewsRankerTool', () => {
 
     it('should remove duplicate articles with whitespace differences', () => {
       const articles = [
-        { title: 'Article 1', content: 'Content 1' },
-        { title: '  Article 1  ', content: 'Different content' },
-        { title: 'Article  1', content: 'Another different content' },
-        { title: 'Article 2', content: 'Content 2' }
+        { title: 'Article 1', text: 'Content 1' },
+        { title: '  Article 1  ', text: 'Different content' },
+        { title: 'Article  1', text: 'Another different content' },
+        { title: 'Article 2', text: 'Content 2' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -403,10 +402,10 @@ describe('NewsRankerTool', () => {
 
     it('should preserve the order of articles', () => {
       const articles = [
-        { title: 'Article 3', content: 'Content 3' },
-        { title: 'Article 1', content: 'Content 1' },
-        { title: 'Article 2', content: 'Content 2' },
-        { title: 'article 1', content: 'Different content' }
+        { title: 'Article 3', text: 'Content 3' },
+        { title: 'Article 1', text: 'Content 1' },
+        { title: 'Article 2', text: 'Content 2' },
+        { title: 'article 1', text: 'Different content' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -424,15 +423,15 @@ describe('NewsRankerTool', () => {
       newsRankerTool.newsSearchTool = {
         execute: jest.fn().mockResolvedValue({
           articles: [
-            { title: 'Article 1', content: 'Content 1' },
-            { title: 'Article 2', content: 'Content 2' },
-            { title: 'article 1', content: 'Different content' }
+            { title: 'Article 1', text: 'Content 1' },
+            { title: 'Article 2', text: 'Content 2' },
+            { title: 'article 1', text: 'Different content' }
           ]
         })
       };
 
-      // Mock the rateArticleTitleRelevance method
-      newsRankerTool.rateArticleTitleRelevance = jest.fn().mockImplementation((article, query) => {
+      // Mock the rateArticleRelevance method
+      newsRankerTool.rateArticleRelevance = jest.fn().mockImplementation((article) => {
         if (article.title.toLowerCase().includes('article 1')) {
           return 8;
         } else {
@@ -534,11 +533,11 @@ describe('NewsRankerTool', () => {
     it('should limit results to top_k', async () => {
       newsRankerTool.newsSearchTool.execute.mockResolvedValueOnce({
         articles: [
-          { title: 'Article 1', content: 'Content 1' },
-          { title: 'Article 2', content: 'Content 2' },
-          { title: 'Article 3', content: 'Content 3' },
-          { title: 'Article 4', content: 'Content 4' },
-          { title: 'Article 5', content: 'Content 5' }
+          { title: 'Article 1', text: 'Content 1' },
+          { title: 'Article 2', text: 'Content 2' },
+          { title: 'Article 3', text: 'Content 3' },
+          { title: 'Article 4', text: 'Content 4' },
+          { title: 'Article 5', text: 'Content 5' }
         ]
       });
 
@@ -571,8 +570,8 @@ describe('NewsRankerTool', () => {
     it('should handle search results in different formats', async () => {
       newsRankerTool.newsSearchTool.execute.mockResolvedValueOnce({
         results: [
-          { title: 'Article 1', content: 'Content 1' },
-          { title: 'Article 2', content: 'Content 2' }
+          { title: 'Article 1', text: 'Content 1' },
+          { title: 'Article 2', text: 'Content 2' }
         ]
       });
 

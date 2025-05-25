@@ -1,6 +1,6 @@
 /**
  * News Ranker Tool
- * Ranks news articles based on their title's relevance to a given search query using an LLM
+ * Ranks news articles based on their title and content relevance to a given search query using an LLM
  */
 const BaseTool = require('./base');
 const { createLLMProvider } = require('../llm');
@@ -10,7 +10,7 @@ class NewsRankerTool extends BaseTool {
   constructor(config = {}) {
     super(config);
     this.name = 'news_ranker';
-    this.description = 'Rank news articles based on their title\'s relevance to a given search query';
+    this.description = 'Rank news articles based on their relevance to a given search query';
     this.llmProvider = null;
     this.newsSearchTool = null;
     this.llmType = config.llmType || 'anthropic';
@@ -76,30 +76,34 @@ class NewsRankerTool extends BaseTool {
   }
 
   /**
-   * Rate the relevance of an article title to a query using an LLM or keyword matching
-   * @param {Object} article - The article with title to evaluate
+   * Rate the relevance of an article to a query using an LLM or keyword matching
+   * @param {Object} article - The article to evaluate
    * @param {string} query - The search query to evaluate relevance against
    * @returns {Promise<number>} - The relevance score (0-10)
    */
-  async rateArticleTitleRelevance(article, query) {
+  async rateArticleRelevance(article, query) {
     // If LLM provider is not available, use keyword matching
     if (!this.llmProvider) {
-      return this.rateArticleTitleRelevanceByKeywords(article, query);
+      return this.rateArticleRelevanceByKeywords(article, query);
     }
 
     // Get current date for reference
     const currentDate = new Date();
     const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
 
-    const systemPrompt = `You are an expert at evaluating the relevance of news article titles to specific search queries.
-Your task is to rate how relevant the given news article title is to the search query on a scale of 0 to 10, where:
+    // Extract content and limit to first 2000 characters if it exists
+    const content = article.text || '';
+    const truncatedContent = content.length > 2000 ? content.substring(0, 2000) + '...' : content;
+
+    const systemPrompt = `You are an expert at evaluating the relevance of news articles to specific search queries.
+Your task is to rate how relevant the given news article is to the search query on a scale of 0 to 10, where:
 - 0 means completely irrelevant
 - 10 means extremely relevant and directly addresses the query
 
 Today's date is ${formattedCurrentDate}.
 
 When evaluating articles:
-- Consider the relevance of the article title to the search query
+- Consider both the article title and content in relation to the search query
 - The search query represents the specific information need
 - Consider the source of the article in relation to the topic:
   * For topics about specific regions or countries, prioritize sources from those regions
@@ -118,8 +122,9 @@ Provide ONLY a numeric score between 0 and 10, with no explanation or additional
 Article Title: ${article.title}
 Article Date: ${article.date || article.published_date || 'Unknown date'}
 Article Source: ${article.source || article.source_name || article.publisher || 'Unknown source'}
+Article Content: ${truncatedContent}
 
-Rate the relevance of this article title to the search query on a scale of 0-10:`;
+Rate the relevance of this article to the search query on a scale of 0-10:`;
 
     try {
       const response = await this.llmProvider.generateCompletion(systemPrompt, userPrompt, {
@@ -136,22 +141,23 @@ Rate the relevance of this article title to the search query on a scale of 0-10:
       }
 
       console.warn('Could not extract numeric score from LLM response:', response);
-      return this.rateArticleTitleRelevanceByKeywords(article, query);
+      return this.rateArticleRelevanceByKeywords(article, query);
     } catch (error) {
-      console.error('Error rating article title relevance with LLM:', error);
-      return this.rateArticleTitleRelevanceByKeywords(article, query);
+      console.error('Error rating article relevance with LLM:', error);
+      return this.rateArticleRelevanceByKeywords(article, query);
     }
   }
 
   /**
-   * Rate the relevance of an article title to a query using keyword matching
-   * @param {Object} article - The article with title to evaluate
+   * Rate the relevance of an article to a query using keyword matching
+   * @param {Object} article - The article to evaluate
    * @param {string} query - The search query used to find the article
    * @returns {number} - The relevance score (0-10)
    */
-  rateArticleTitleRelevanceByKeywords(article, query) {
+  rateArticleRelevanceByKeywords(article, query) {
     // Simple keyword matching algorithm
     const title = article.title.toLowerCase();
+    const content = (article.content || article.description || article.summary || '').toLowerCase();
 
     // Process query words
     const queryWords = query ? query.toLowerCase()
@@ -159,21 +165,30 @@ Rate the relevance of this article title to the search query on a scale of 0-10:
       .split(/\s+/) // Split by whitespace
       .filter(word => word.length > 2 && !['the', 'and', 'for', 'with', 'what', 'when', 'where', 'why', 'how', 'will', 'does', 'did', 'has', 'have', 'had'].includes(word)) : []; // Filter out common words and short words
 
-    // Count how many query words appear in the title
-    let queryMatchCount = 0;
+    // Count how many query words appear in the title and content
+    let titleMatchCount = 0;
+    let contentMatchCount = 0;
+
     for (const word of queryWords) {
       if (title.includes(word)) {
-        queryMatchCount++;
+        titleMatchCount++;
+      }
+      if (content.includes(word)) {
+        contentMatchCount++;
       }
     }
 
-    // Calculate score based on percentage of matched words
-    const queryMatchPercentage = queryWords.length > 0 ? (queryMatchCount / queryWords.length) : 0;
+    // Calculate score based on percentage of matched words, giving more weight to title matches
+    const titleMatchPercentage = queryWords.length > 0 ? (titleMatchCount / queryWords.length) : 0;
+    const contentMatchPercentage = queryWords.length > 0 ? (contentMatchCount / queryWords.length) : 0;
+
+    // Title matches are weighted more heavily (70%) than content matches (30%)
+    const combinedPercentage = (titleMatchPercentage * 0.7) + (contentMatchPercentage * 0.3);
 
     // Convert to a 0-10 scale with some weighting to favor higher matches
-    const score = Math.min(10, Math.round(queryMatchPercentage * 12)); // Slightly boost scores
+    const score = Math.min(10, Math.round(combinedPercentage * 12)); // Slightly boost scores
 
-    console.log(`Keyword relevance score for "${article.title}": ${score} (matched ${queryMatchCount}/${queryWords.length} query keywords)`);
+    console.log(`Keyword relevance score for "${article.title}": ${score} (matched ${titleMatchCount}/${queryWords.length} title keywords, ${contentMatchCount}/${queryWords.length} content keywords)`);
 
     return score;
   }
@@ -226,12 +241,12 @@ Rate the relevance of this article title to the search query on a scale of 0-10:
         return { articles: [] };
       }
 
-      console.log(`Found ${articles.length} articles, ranking them by title relevance now...`);
+      console.log(`Found ${articles.length} articles, ranking them by title and content relevance now...`);
 
-      // Rate each article's title relevance to the query
+      // Rate each article's relevance to the query
       const ratedArticles = await Promise.all(
         articles.map(async (article) => {
-          const relevanceScore = await this.rateArticleTitleRelevance(article, query);
+          const relevanceScore = await this.rateArticleRelevance(article, query);
           return {
             ...article,
             relevance_score: relevanceScore

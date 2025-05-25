@@ -372,28 +372,10 @@ What action would you like to take next?`;
 
     // Process each article based on its type
     return expandedArticles.map(article => {
-      // Check if it's a Wikipedia article (has type 'wikipedia' or starts with 'W')
-      const isWikipediaArticle = article.type === 'wikipedia' ||
-        (article.shortId && article.shortId.startsWith('W'));
-
-      if (isWikipediaArticle) {
-        console.log(`Expanding Wikipedia article: ${article.title}`);
-        // For Wikipedia articles, we use the content field as the full text
-        return {
-          ...article,
-          expanded: true,
-          full_text_available: true,
-          // Store the content in full_text for display in the "Already Expanded Articles" section
-          full_text: article.content || 'No content available'
-        };
-      } else {
-        // For news articles, handle as before
-        return {
-          ...article,
-          expanded: true,
-          full_text_available: true
-        };
-      }
+      return {
+        ...article,
+        expanded: true
+      };
     });
   }
 
@@ -437,7 +419,7 @@ What action would you like to take next?`;
             shortId: shortId,
             title: result.title,
             date: formattedDate,
-            content: result.extract,
+            text: result.extract,
             url: result.url,
             source: 'Wikipedia',
             source_name: 'Wikipedia',
