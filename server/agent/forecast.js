@@ -74,13 +74,14 @@ class ForecastAgent extends BaseAgent {
     const dateStr = this.formatArticleDate(article);
     const articleId = article.shortId || id || '';
     const relevanceScore = article.relevance_score ? ` - Relevance: ${article.relevance_score}/10` : '';
+    const searchScore = article.score ? ` - Search Score: ${article.score.toFixed(2)}` : '';
     const expanded = article.expanded ? ' [EXPANDED]' : '';
 
     // Include source information if available
-    const source = article.source || article.source_domain || article.publisher || '';
+    const source = article.source || '';
     const sourceInfo = source ? ` - Source: ${source}` : '';
 
-    return `[${articleId}] ${article.title} (${dateStr})${sourceInfo}${relevanceScore}${expanded}`;
+    return `[${articleId}] ${article.title} (${dateStr})${sourceInfo}${relevanceScore}${searchScore}${expanded}`;
   }
 
   /**
@@ -113,11 +114,11 @@ class ForecastAgent extends BaseAgent {
     // Get content limits from config or use defaults
     const commonConfig = this.config?.agent?.common || {};
     const newsContentLimit = commonConfig.newsContentLimit || 2000;
-    const wikipediaContentLimit = commonConfig.wikipediaContentLimit || 5000;
+    const wikipediaContentLimit = commonConfig.wikipediaContentLimit || 10000;
 
     return articles.map(article => {
       // Check for text content in various properties
-      const fullText = article.text || '';
+      const fullText = article.content || '';
 
       // Determine if this is a Wikipedia article
       const isWikipediaArticle = article.type === 'wikipedia' ||

@@ -350,10 +350,10 @@ describe('NewsRankerTool', () => {
   describe('removeDuplicateArticles', () => {
     it('should remove duplicate articles with identical titles', () => {
       const articles = [
-        { title: 'Article 1', text: 'Content 1' },
-        { title: 'Article 2', text: 'Content 2' },
-        { title: 'Article 1', text: 'Different content' },
-        { title: 'Article 3', text: 'Content 3' }
+        { title: 'Article 1', content: 'Content 1' },
+        { title: 'Article 2', content: 'Content 2' },
+        { title: 'Article 1', content: 'Different content' },
+        { title: 'Article 3', content: 'Content 3' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -366,10 +366,10 @@ describe('NewsRankerTool', () => {
 
     it('should remove duplicate articles with case differences', () => {
       const articles = [
-        { title: 'Article 1', text: 'Content 1' },
-        { title: 'article 1', text: 'Different content' },
-        { title: 'ARTICLE 1', text: 'Another different content' },
-        { title: 'Article 2', text: 'Content 2' }
+        { title: 'Article 1', content: 'Content 1' },
+        { title: 'article 1', content: 'Different content' },
+        { title: 'ARTICLE 1', content: 'Another different content' },
+        { title: 'Article 2', content: 'Content 2' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -381,10 +381,10 @@ describe('NewsRankerTool', () => {
 
     it('should remove duplicate articles with whitespace differences', () => {
       const articles = [
-        { title: 'Article 1', text: 'Content 1' },
-        { title: '  Article 1  ', text: 'Different content' },
-        { title: 'Article  1', text: 'Another different content' },
-        { title: 'Article 2', text: 'Content 2' }
+        { title: 'Article 1', content: 'Content 1' },
+        { title: '  Article 1  ', content: 'Different content' },
+        { title: 'Article  1', content: 'Another different content' },
+        { title: 'Article 2', content: 'Content 2' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -402,10 +402,10 @@ describe('NewsRankerTool', () => {
 
     it('should preserve the order of articles', () => {
       const articles = [
-        { title: 'Article 3', text: 'Content 3' },
-        { title: 'Article 1', text: 'Content 1' },
-        { title: 'Article 2', text: 'Content 2' },
-        { title: 'article 1', text: 'Different content' }
+        { title: 'Article 3', content: 'Content 3' },
+        { title: 'Article 1', content: 'Content 1' },
+        { title: 'Article 2', content: 'Content 2' },
+        { title: 'article 1', content: 'Different content' }
       ];
 
       const result = newsRankerTool.removeDuplicateArticles(articles);
@@ -423,9 +423,9 @@ describe('NewsRankerTool', () => {
       newsRankerTool.newsSearchTool = {
         execute: jest.fn().mockResolvedValue({
           articles: [
-            { title: 'Article 1', text: 'Content 1' },
-            { title: 'Article 2', text: 'Content 2' },
-            { title: 'article 1', text: 'Different content' }
+            { title: 'Article 1', content: 'Content 1' },
+            { title: 'Article 2', content: 'Content 2' },
+            { title: 'article 1', content: 'Different content' }
           ]
         })
       };
@@ -533,11 +533,11 @@ describe('NewsRankerTool', () => {
     it('should limit results to top_k', async () => {
       newsRankerTool.newsSearchTool.execute.mockResolvedValueOnce({
         articles: [
-          { title: 'Article 1', text: 'Content 1' },
-          { title: 'Article 2', text: 'Content 2' },
-          { title: 'Article 3', text: 'Content 3' },
-          { title: 'Article 4', text: 'Content 4' },
-          { title: 'Article 5', text: 'Content 5' }
+          { title: 'Article 1', content: 'Content 1' },
+          { title: 'Article 2', content: 'Content 2' },
+          { title: 'Article 3', content: 'Content 3' },
+          { title: 'Article 4', content: 'Content 4' },
+          { title: 'Article 5', content: 'Content 5' }
         ]
       });
 
@@ -570,8 +570,8 @@ describe('NewsRankerTool', () => {
     it('should handle search results in different formats', async () => {
       newsRankerTool.newsSearchTool.execute.mockResolvedValueOnce({
         results: [
-          { title: 'Article 1', text: 'Content 1' },
-          { title: 'Article 2', text: 'Content 2' }
+          { title: 'Article 1', content: 'Content 1' },
+          { title: 'Article 2', content: 'Content 2' }
         ]
       });
 

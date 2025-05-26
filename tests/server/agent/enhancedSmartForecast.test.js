@@ -17,7 +17,7 @@ class MockLLMProvider {
 
   // eslint-disable-next-line no-unused-vars
   async generateCompletion(systemPrompt, userPrompt, options = {}) {
-    const response = this.responses[this.callCount] || 'Yes: 50%, No: 50%';
+    const response = this.responses[this.callCount] || '{"Yes": 50, "No": 50}';
     this.callCount++;
     return response;
   }
@@ -66,13 +66,13 @@ describe('EnhancedSmartForecastAgent', () => {
       {
         title: 'Test Article 1',
         date: '2024-01-01',
-        text: 'This is the full content of test article 1.',
+        content: 'This is the full content of test article 1.',
         relevance_score: 8
       },
       {
         title: 'Test Article 2',
         date: '2024-01-02',
-        text: 'This is the full content of test article 2.',
+        content: 'This is the full content of test article 2.',
         relevance_score: 6
       }
     ]);
@@ -81,13 +81,13 @@ describe('EnhancedSmartForecastAgent', () => {
       {
         title: 'Ranked Article 1',
         date: '2024-01-01',
-        text: 'This is the full content of ranked article 1.',
+        content: 'This is the full content of ranked article 1.',
         relevance_score: 9
       },
       {
         title: 'Ranked Article 2',
         date: '2024-01-02',
-        text: 'This is the full content of ranked article 2.',
+        content: 'This is the full content of ranked article 2.',
         relevance_score: 7
       }
     ]);
@@ -219,8 +219,7 @@ describe('EnhancedSmartForecastAgent', () => {
 
       // Get current date for comparison
       const currentDate = new Date();
-      const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
-
+      const formattedCurrentDate = agent.formatDateYYYYMMDD(currentDate);
       expect(systemPrompt).toContain(`TODAY'S DATE AND TIME IS: ${formattedCurrentDate}`);
       expect(systemPrompt).toContain(`The end_date must not be after today's date (${formattedCurrentDate})`);
     });
@@ -231,14 +230,14 @@ describe('EnhancedSmartForecastAgent', () => {
           title: 'Weather Report 1',
           date: '2024-01-01',
           expanded: true,
-          text: 'Detailed weather forecast showing rain tomorrow.',
+          content: 'Detailed weather forecast showing rain tomorrow.',
           shortId: 'A1'
         },
         {
           title: 'Weather Report 2',
           date: '2024-01-02',
           expanded: true,
-          text: 'Another detailed report predicting precipitation.',
+          content: 'Another detailed report predicting precipitation.',
           shortId: 'A2'
         }
       ];
@@ -310,8 +309,8 @@ describe('EnhancedSmartForecastAgent', () => {
 
     test('should choose MAKE_FORECAST with forecast parameters', async () => {
       const articles = [
-        { title: 'Article 1', date: '2024-01-01', shortId: 'A1', expanded: true, text: 'Content 1' },
-        { title: 'Article 2', date: '2024-01-02', shortId: 'A2', expanded: true, text: 'Content 2' }
+        { title: 'Article 1', date: '2024-01-01', shortId: 'A1', expanded: true, content: 'Content 1' },
+        { title: 'Article 2', date: '2024-01-02', shortId: 'A2', expanded: true, content: 'Content 2' }
       ];
 
       mockLLM.setResponses([JSON.stringify({
@@ -464,31 +463,59 @@ describe('EnhancedSmartForecastAgent', () => {
       const originalConsoleLog = console.log;
       console.log = jest.fn();
 
-      // Get current date for comparison
-      const currentDate = new Date();
-      const futureDate = new Date(currentDate);
-      futureDate.setMonth(futureDate.getMonth() + 1); // 1 month in the future
-      const formattedFutureDate = `${futureDate.getFullYear()}-${futureDate.getMonth() + 1}-${futureDate.getDate()}`;
+      // Create a fixed "today" date
+      const today = '2025-01-15';
+
+      // Create a future date (after the fixed "today")
+      const futureDate = '2025-02-15'; // 1 month in the future
 
       const articles = await agent.executeQueryNews(
-        { query: 'weather forecast', end_date: formattedFutureDate },
-        {}
+        { query: 'weather forecast', start_date: '2025-01-01', end_date: futureDate },
+        { today: today }
       );
 
       // Should have logged a warning about the future date
       expect(console.log).toHaveBeenCalledWith(expect.stringContaining('End date'));
       expect(console.log).toHaveBeenCalledWith(expect.stringContaining('is after today'));
 
-      // Should have used today's date instead
+      // Should have used today's date instead (or a formatted version of it)
       expect(agent.executeTool).toHaveBeenCalledWith('news_search', expect.objectContaining({
         query: 'weather forecast',
-        end_date: expect.not.stringMatching(formattedFutureDate)
+        end_date: expect.stringMatching(/^2025-01-\d+$/)
       }));
 
       // Restore console.log
       console.log = originalConsoleLog;
 
       expect(articles).toEqual(mockNewsTool.articles);
+    });
+
+    test('should set date range parameters when executing QUERY_NEWS action', async () => {
+      // Create a new agent with a fixed today date of May 15, 2025
+      const testAgent = new EnhancedSmartForecastAgent({}, mockLLM, {
+        news_search: mockNewsTool
+      });
+
+      // Mock the executeTool method to capture the parameters
+      testAgent.executeTool = jest.fn().mockResolvedValue({
+        articles: [{ title: 'Test Article', date: '2025-05-01' }]
+      });
+
+      // Call executeQueryNews directly with the query parameter
+      await testAgent.executeQueryNews(
+        { query: 'weather forecast' },
+        { today: '2025-05-15' }
+      );
+
+      // Verify executeTool was called with the fixed date range for May 15, 2025
+      expect(testAgent.executeTool).toHaveBeenCalledWith(
+        'news_search',
+        expect.objectContaining({
+          query: 'weather forecast',
+          start_date: '2025-04-15',
+          end_date: '2025-05-15'
+        })
+      );
     });
   });
 
@@ -547,28 +574,28 @@ describe('EnhancedSmartForecastAgent', () => {
   describe('executeMakeForecast', () => {
     test('should use action data with valid forecast parameters', async () => {
       const articles = [
-        { title: 'Test Article', date: '2024-01-01', expanded: true, text: 'Content' }
+        { title: 'Test Article', date: '2024-01-01', expanded: true, content: 'Content' }
       ];
 
       const actionData = {
         action: 'MAKE_FORECAST',
         reasoning: 'Based on the articles, it will likely rain tomorrow',
-        parameters: { Yes: 0.7, No: 0.3 }
+        parameters: { Yes: 70, No: 30 }
       };
 
       const forecast = await agent.executeMakeForecast('Will it rain?', articles, actionData);
 
       expect(forecast).toEqual({
         reasoning: 'Based on the articles, it will likely rain tomorrow',
-        forecast: { Yes: 0.7, No: 0.3 }
+        forecast: { Yes: 70, No: 30 }
       });
     });
 
     test('should fall back to LLM completion if parameters are invalid', async () => {
-      mockLLM.setResponses(['Yes: 60%, No: 40%']);
+      mockLLM.setResponses(['{"Yes": 60, "No": 40}']);
 
       const articles = [
-        { title: 'Test Article', date: '2024-01-01', expanded: true, text: 'Content' }
+        { title: 'Test Article', date: '2024-01-01', expanded: true, content: 'Content' }
       ];
 
       const actionData = {
@@ -579,19 +606,19 @@ describe('EnhancedSmartForecastAgent', () => {
 
       const forecast = await agent.executeMakeForecast('Will it rain?', articles, actionData);
 
-      expect(forecast).toBe('Yes: 60%, No: 40%');
+      expect(forecast).toBe('{"Yes": 60, "No": 40}');
     });
 
     test('should fall back to LLM completion if action data is null', async () => {
-      mockLLM.setResponses(['Yes: 55%, No: 45%']);
+      mockLLM.setResponses(['{"Yes": 55, "No": 45}']);
 
       const articles = [
-        { title: 'Test Article', date: '2024-01-01', expanded: true, text: 'Content' }
+        { title: 'Test Article', date: '2024-01-01', expanded: true, content: 'Content' }
       ];
 
       const forecast = await agent.executeMakeForecast('Will it rain?', articles, null);
 
-      expect(forecast).toBe('Yes: 55%, No: 45%');
+      expect(forecast).toBe('{"Yes": 55, "No": 45}');
     });
   });
 
@@ -599,12 +626,12 @@ describe('EnhancedSmartForecastAgent', () => {
     test('should handle JSON parsing errors gracefully', async () => {
       mockLLM.setResponses([
         'Invalid JSON response',
-        'Yes: 50%, No: 50%'
+        '{"Yes": 50, "No": 50}'
       ]);
 
       const result = await agent.process('Test question?', {});
 
-      expect(result.forecast).toBe('Yes: 50%, No: 50%');
+      expect(result.forecast).toBe('{"Yes": 50, "No": 50}');
       expect(result.decision_history[0].action).toBe('QUERY_NEWS');
       expect(result.decision_history[0].reasoning).toBe('No articles available - need to search');
     });
@@ -634,25 +661,24 @@ describe('EnhancedSmartForecastAgent', () => {
       ]);
 
       agent.executeExpandArticles = jest.fn().mockResolvedValue([
-        { title: 'Article 1', date: '2024-01-01', expanded: true, text: 'Full content 1' },
-        { title: 'Article 2', date: '2024-01-02', expanded: true, text: 'Full content 2' }
+        { title: 'Article 1', date: '2024-01-01', expanded: true, content: 'Full content 1' },
+        { title: 'Article 2', date: '2024-01-02', expanded: true, content: 'Full content 2' }
       ]);
 
       agent.executeMakeForecast = jest.fn().mockResolvedValue({
         reasoning: 'Ready to make forecast',
-        forecast: { Yes: 0.75, No: 0.25 }
+        forecast: { Yes: 75, No: 25 }
       });
 
       agent.addMemory = jest.fn();
 
       const result = await agent.process('Will it rain tomorrow?', {
-        startDate: '2024-01-01',
-        endDate: '2024-01-31'
+        today: '2024-01-31'
       });
 
       expect(result.forecast).toEqual({
         reasoning: 'Ready to make forecast',
-        forecast: { Yes: 0.75, No: 0.25 }
+        forecast: { Yes: 75, No: 25 }
       });
       expect(result.rounds_used).toBe(3);
       expect(result.decision_history).toHaveLength(3);
@@ -700,11 +726,11 @@ describe('EnhancedSmartForecastAgent', () => {
         .mockResolvedValueOnce({
           action: 'MAKE_FORECAST',
           reasoning: 'Based on the articles, it will likely rain tomorrow',
-          parameters: { Yes: 0.8, No: 0.2 }
+          parameters: { Yes: 80, No: 20 }
         });
 
       agent.executeQueryNews = jest.fn().mockResolvedValue([
-        { title: 'Article 1', date: '2024-01-01', text: 'Rain is expected tomorrow.' }
+        { title: 'Article 1', date: '2024-01-01', content: 'Rain is expected tomorrow.' }
       ]);
 
       agent.executeMakeForecast = jest.fn().mockImplementation((question, articles, actionData) => {
@@ -720,7 +746,7 @@ describe('EnhancedSmartForecastAgent', () => {
 
       expect(result.forecast).toEqual({
         reasoning: 'Based on the articles, it will likely rain tomorrow',
-        forecast: { Yes: 0.8, No: 0.2 }
+        forecast: { Yes: 80, No: 20 }
       });
       expect(result.rounds_used).toBe(2);
       expect(result.decision_history).toHaveLength(2);
@@ -731,8 +757,9 @@ describe('EnhancedSmartForecastAgent', () => {
         expect.any(Array),
         expect.objectContaining({
           action: 'MAKE_FORECAST',
-          parameters: { Yes: 0.8, No: 0.2 }
-        })
+          parameters: { Yes: 80, No: 20 }
+        }),
+        expect.any(Object) // The options parameter
       );
     });
   });
