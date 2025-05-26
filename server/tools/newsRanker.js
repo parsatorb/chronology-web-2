@@ -91,9 +91,9 @@ class NewsRankerTool extends BaseTool {
     const currentDate = new Date();
     const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
 
-    // Extract content and limit to first 2000 characters if it exists
-    const content = article.text || '';
-    const truncatedContent = content.length > 2000 ? content.substring(0, 2000) + '...' : content;
+    // Extract content and limit to first 1000 characters if it exists
+    const content = article.content || '';
+    const truncatedContent = content.length > 1000 ? content.substring(0, 1000) + '...' : content;
 
     const systemPrompt = `You are an expert at evaluating the relevance of news articles to specific search queries.
 Your task is to rate how relevant the given news article is to the search query on a scale of 0 to 10, where:
@@ -258,6 +258,7 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
       const rankedArticles = ratedArticles
         .filter(article => article.relevance_score > 0)
         .sort((a, b) => b.relevance_score - a.relevance_score);
+      // const rankedArticles = ratedArticles
 
       console.log(`Filtered out ${ratedArticles.length - rankedArticles.length} articles with 0.0 relevance score`);
 

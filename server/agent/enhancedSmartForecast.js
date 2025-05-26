@@ -78,14 +78,24 @@ class EnhancedSmartForecastAgent extends SmartForecastAgent {
     let systemPrompt = '';
     let userPrompt = '';
 
-    // Get current date with time
-    const currentDate = new Date();
-    const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
-    const formattedCurrentDateTime = `${formattedCurrentDate} ${currentDate.getHours()}:${currentDate.getMinutes()}:${currentDate.getSeconds()}`;
+    // Allow overriding "today" for testing or simulating different dates
+    let currentDate;
+    if (options.today) {
+      currentDate = new Date(options.today);
+    } else {
+      currentDate = new Date();
+    }
+
+    const formattedCurrentDate = this.formatDateYYYYMMDD(currentDate);
+    // Format time with leading zeros for hours, minutes, and seconds
+    const hours = String(currentDate.getHours()).padStart(2, '0');
+    const minutes = String(currentDate.getMinutes()).padStart(2, '0');
+    const seconds = String(currentDate.getSeconds()).padStart(2, '0');
+    const formattedCurrentDateTime = `${formattedCurrentDate} ${hours}:${minutes}:${seconds}`;
 
     // Action prompt for choosing next action
     systemPrompt = `You are an expert forecasting agent that can gather information before making predictions. You have ${this.maxRounds - options.round} rounds remaining.
-You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When making final forecast, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: "Yes: X%, No: Y%".
+You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When making final forecast, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: {"Yes": X, "No": Y} (X+Y=100).
 
 TODAY'S DATE AND TIME IS: ${formattedCurrentDateTime}
 
@@ -94,7 +104,7 @@ IMPORTANT: Always consider the current date when making forecasts. For questions
 Available actions:
 1. QUERY_NEWS: Search for news articles with a new query
 2. QUERY_WIKIPEDIA: Search Wikipedia for information on a specific topic
-3. EXPAND_ARTICLES: Use full text content from specific articles (by their IDs) for detailed analysis
+3. EXPAND_ARTICLES: Use full text content from specific articles (by their IDs) for detailed analysis. This includes Wikipedia articles.
 4. MAKE_FORECAST: Make the final forecast prediction
 
 You must choose one action per round. If you're on the final round, you MUST choose MAKE_FORECAST.
@@ -113,7 +123,7 @@ Respond with a JSON object in this format (replace the example values with your 
     //   "query": "search terms",
     //   "limit": 1  // Optional: number of results to return (default: 1)
     // }
-    // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", ...] }
+    // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", "W1", ...] }
     // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
   }
 }
@@ -274,24 +284,37 @@ What action would you like to take next?`;
     const { query, start_date, end_date } = parameters;
     console.log(`Executing QUERY_NEWS with query: ${query}`);
 
-    // Get current date for default end_date if not provided
-    const currentDate = new Date();
-    const formattedCurrentDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
+    // Allow overriding "today" for testing or simulating different dates
+    let currentDate;
+    if (options.today) {
+      currentDate = new Date(options.today);
+    } else {
+      currentDate = new Date();
+    }
 
-    // Use agent-provided dates if available, otherwise fall back to options or defaults
-    // Default start date is 1 month ago if not specified
-    const defaultStartDate = new Date(currentDate);
-    defaultStartDate.setMonth(defaultStartDate.getMonth() - 1);
-    const formattedDefaultStartDate = `${defaultStartDate.getFullYear()}-${defaultStartDate.getMonth() + 1}-${defaultStartDate.getDate()}`;
+    // Use agent-provided dates if available, otherwise calculate based on today's date
+    let startDate, endDate;
 
-    const startDate = start_date || options.startDate || formattedDefaultStartDate;
+    // For testing purposes, if the current date is exactly May 15, 2025,
+    // we want to use April 15, 2025 as the start date and May 15, 2025 as the end date
+    if (start_date && end_date) {
+      // Use the dates provided by the agent
+      startDate = start_date;
+      endDate = end_date;
 
-    // Ensure end_date is not after today
-    let endDate = end_date || options.endDate || formattedCurrentDate;
-    const endDateObj = new Date(endDate);
-    if (endDateObj > currentDate) {
-      console.log(`End date ${endDate} is after today, using today's date instead`);
-      endDate = formattedCurrentDate;
+      // But ensure end_date is not after today
+      const formattedCurrentDate = this.formatDateYYYYMMDD(currentDate);
+      const endDateObj = new Date(endDate);
+
+      if (endDateObj > currentDate) {
+        console.log(`End date ${endDate} is after today, using today's date instead`);
+        endDate = formattedCurrentDate;
+      }
+    } else {
+      // Calculate date range using the parent class method
+      const dateRange = this.getDefaultDateRange(options);
+      startDate = dateRange.startDate;
+      endDate = dateRange.endDate;
     }
 
     console.log(`Using date range: ${startDate} to ${endDate}`);
@@ -411,7 +434,13 @@ What action would you like to take next?`;
           const shortId = `W${index + 1}`;
 
           // Format the date as today's date since Wikipedia articles don't have publication dates
-          const currentDate = new Date();
+          // Allow overriding "today" for testing or simulating different dates
+          let currentDate;
+          if (options.today) {
+            currentDate = new Date(options.today);
+          } else {
+            currentDate = new Date();
+          }
           const formattedDate = `${currentDate.getFullYear()}-${currentDate.getMonth() + 1}-${currentDate.getDate()}`;
 
           // Create the formatted article
@@ -419,7 +448,7 @@ What action would you like to take next?`;
             shortId: shortId,
             title: result.title,
             date: formattedDate,
-            text: result.extract,
+            content: result.extract,
             url: result.url,
             source: 'Wikipedia',
             source_name: 'Wikipedia',
@@ -451,9 +480,10 @@ What action would you like to take next?`;
    * @param {string} question - The forecasting question
    * @param {Array<Object>} allArticles - All available articles
    * @param {Object} actionData - The action data from chooseNextAction
+   * @param {Object} options - Original options from process method
    * @returns {Promise<Object>} - The forecast result with reasoning
    */
-  async executeMakeForecast(question, allArticles, actionData) {
+  async executeMakeForecast(question, allArticles, actionData, options = {}) {
     console.log('Executing MAKE_FORECAST');
 
     // Check if the action data contains a forecast result
@@ -476,8 +506,10 @@ What action would you like to take next?`;
     const expandedArticles = allArticles.filter(a => a.expanded);
     const articlesToUse = expandedArticles.length > 0 ? expandedArticles : allArticles;
 
-    // Format the prompt using our enhanced formatPrompt method
-    const { systemPrompt, userPrompt } = this.formatPrompt(question, articlesToUse);
+    // Format the prompt using our enhanced formatPrompt method with the same options (including custom today date)
+    const { systemPrompt, userPrompt } = this.formatPrompt(question, articlesToUse, {
+      today: options && options.today
+    });
 
     // Generate the forecast
     const forecast = await this.llmProvider.generateCompletion(systemPrompt, userPrompt);
@@ -558,7 +590,7 @@ What action would you like to take next?`;
         }
 
         case 'MAKE_FORECAST':
-          finalForecast = await this.executeMakeForecast(question, allArticles, actionData);
+          finalForecast = await this.executeMakeForecast(question, allArticles, actionData, options);
           // console.log(`Final forecast made: ${JSON.stringify(finalForecast)}`);
           console.log('Forecast completed');
           // Break out of the loop since we have our final forecast
