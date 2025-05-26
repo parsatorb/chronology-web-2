@@ -9,6 +9,13 @@ module.exports = {
     '<rootDir>/tests/**/*.(test|spec).{js,ts}'
   ],
 
+
+  moduleNameMapper: {
+    // Handle module paths for TypeScript
+    '^@server/(.*)$': '<rootDir>/server/$1',
+    '^@/(.*)$': '<rootDir>/src/$1'
+  },
+
   // 2) Run ts-jest on both .ts *and* .js so you don’t need babel
   transform: {
     '^.+\\.[jt]s$': 'ts-jest'

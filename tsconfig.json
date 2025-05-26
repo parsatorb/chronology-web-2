@@ -10,13 +10,20 @@
     "sourceMap": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@server/*": ["server/*"],
     },
     // allow using existing .js without immediately converting
     "allowJs": true,
     "checkJs": false,
     "outDir": "dist"
   },
-  "include": ["src", "server"],
+  "include": [
+    "src", 
+    "server",
+    "server/**/*.ts",
+    "src/**/*.ts",
+    "tests/**/*.ts"
+],
   "exclude": ["node_modules", "dist"]
 }

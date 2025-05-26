@@ -191,19 +191,8 @@ export class TelemetryService<
     const timestamp = Date.now();
     const newEntry: LogEntry<TData, TCategory> = { timestamp, data, category };
 
-    // Insert newEntry into taskLog.entries while maintaining sorted order by timestamp.
-    // Using a binary search based approach for efficient insertion.
-    let low = 0;
-    let high = taskLog.entries.length;
-    while (low < high) {
-      const mid = Math.floor((low + high) / 2);
-      if (taskLog.entries[mid].timestamp < timestamp) {
-        low = mid + 1;
-      } else {
-        high = mid;
-      }
-    }
-    taskLog.entries.splice(low, 0, newEntry);
+    taskLog.entries.push(newEntry);
+    taskLog.entries.sort((a, b) => a.timestamp - b.timestamp);
 
     // Apply handlers
     let currentState = taskLog.state;
