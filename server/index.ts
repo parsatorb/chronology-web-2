@@ -2,7 +2,7 @@
  * Main server entry point
  */
 const path = require('node:path');
-const express = require('express');
+import express, { Request, Response } from 'express';
 const cors = require('cors');
 require('dotenv').config();
 
@@ -72,7 +72,10 @@ async function initServer() {
 
   // Initialize agents
   console.log('Initializing agents...');
-  const agents = {};
+  const agents = {
+    forecast: null,
+    smart_forecast: null
+  };
 
   // Create forecast agents
   agents.forecast = await createAgent(
@@ -100,7 +103,7 @@ async function initServer() {
     app.use(express.static(path.join(__dirname, '../dist')));
 
     // Catch-all route to serve `index.html` for client-side routing
-    app.get('*', (req, res) => {
+    app.get('*', (req: Request, res: Response) => {
       res.sendFile(path.join(__dirname, '../dist', 'index.html'));
     });
   }
