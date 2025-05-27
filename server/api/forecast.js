@@ -119,18 +119,13 @@ function initForecastRouter(agent) {
         });
       }
 
-      const { question, start_date, end_date } = req.body;
+      let { question, today } = req.body;
 
       if (!question) {
         return res.status(400).json({
           error: 'Question is required'
         });
       }
-
-      // Get today's date and 10 days ago for default date range
-      const today = new Date();
-      const tenDaysAgo = new Date();
-      tenDaysAgo.setDate(today.getDate() - 10);
 
       // Format dates as YYYY-MM-DD
       const formatDate = (date) => {
@@ -140,21 +135,11 @@ function initForecastRouter(agent) {
         return `${year}-${month}-${day}`;
       };
 
-      const defaultEndDate = formatDate(today);
-      const defaultStartDate = formatDate(tenDaysAgo);
-
-      // Use provided dates or defaults
-      const startDate = start_date || defaultStartDate;
-      const endDate = end_date || defaultEndDate;
-
-      // Log date range being used
-      console.log(`Using date range: ${startDate} to ${endDate} ${!start_date || !end_date ? '(using defaults)' : ''}`);
-
-      const result = await smartAgent.process(question, {
-        useNews: true,
-        startDate,
-        endDate
-      });
+      // Get today's date and 10 days ago for default date range
+      if (!today) {
+        today = formatDate(new Date());
+      }
+      const result = await smartAgent.process(question, { today });
 
       res.json({
         question: question,

@@ -60,10 +60,10 @@ Consider the time context of the question when generating your query and date ra
 - YOU MUST ALWAYS set both start_date and end_date parameters yourself - DO NOT rely on defaults
 - The end_date must not be after today's date (${formattedCurrentDate})
 - Choose date ranges based on the forecasting question's time context
-- For rapidly evolving events (e.g., breaking news, ongoing crises), use very tight ranges (1-2 weeks)
-- For standard recent events, use a moderate range (e.g., last 1-3 months)
-- For events with limited news coverage, use broader ranges (3-6 months or more)
-- For historical trends or long-term forecasts, use a wider range (6-12 months)
+- For rapidly evolving events (e.g., breaking news, ongoing crises), use very tight ranges (1 to 2 weeks)
+- For standard recent events, use a moderate range (e.g., 2 weeks to 1 month)
+- For events with limited news coverage, use broader ranges (1 to 3 months or more)
+- For historical trends or long-term forecasts, use a wider range (3 to 6 months)
 - For questions about specific events, focus on dates surrounding those events
 - When articles present contradictory information, prefer more recent articles
 
@@ -224,7 +224,6 @@ Provide your answer in the following format:
    * Process a forecasting question with enhanced search capabilities
    * @param {string} question - The forecasting question
    * @param {Object} options - Additional options for processing
-   * @param {boolean} options.useNews - Whether to use news search for context
    * @param {string} options.today - Override for current date (YYYY-MM-DD) for testing or simulating different dates
    * @param {number} options.topK - Number of articles to retrieve (default: 10 for ranker, 20 for regular search)
    * @param {boolean} options.removeDuplicates - Whether to remove duplicate articles (default: true)
@@ -235,46 +234,42 @@ Provide your answer in the following format:
 
     let articles = null;
     let query = question;
+    try {
+      // Generate a better search query using LLM with the same options (including custom today date)
+      let searchResult = await this.generateSearchQuery(question, options);
+      query = searchResult.query; // Update the outer query variable with the generated query
+      let { startDate, endDate } = searchResult;
+      console.log(`Using generated search query: ${query} ${startDate} ${endDate}`);
 
-    // Use news search if requested
-    if (options.useNews) {
-      try {
-        // Generate a better search query using LLM with the same options (including custom today date)
-        let searchResult = await this.generateSearchQuery(question, options);
-        query = searchResult.query; // Update the outer query variable with the generated query
-        let { startDate, endDate } = searchResult;
-        console.log(`Using generated search query: ${query} ${startDate} ${endDate}`);
+      // Use the news ranker tool if available
+      if (this.tools.news_ranker) {
+        console.log('Using news ranker for search...');
+        const rankerResult = await this.executeTool('news_ranker', {
+          query: query,
+          start_date: startDate,
+          end_date: endDate,
+          top_k: options.topK || 20,
+          remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : true
+        });
 
-        // Use the news ranker tool if available
-        if (this.tools.news_ranker) {
-          console.log('Using news ranker for search...');
-          const rankerResult = await this.executeTool('news_ranker', {
-            query: query,
-            start_date: startDate,
-            end_date: endDate,
-            top_k: options.topK || 20,
-            remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : true
-          });
-
-          articles = rankerResult.articles || [];
-          console.log(`Found ${articles.length} ranked news articles`);
-        }
-        // Fall back to regular news search if ranker not available
-        else if (this.tools.news_search) {
-          console.log('News ranker not available, falling back to regular search...');
-          const newsResult = await this.executeTool('news_search', {
-            query: query,
-            start_date: startDate,
-            end_date: endDate,
-            top_k: options.topK || 40
-          });
-
-          articles = newsResult.articles || newsResult.results || [];
-          console.log(`Found ${articles.length} news articles`);
-        }
-      } catch (error) {
-        console.error('Error in smart search process:', error);
+        articles = rankerResult.articles || [];
+        console.log(`Found ${articles.length} ranked news articles`);
       }
+      // Fall back to regular news search if ranker not available
+      else if (this.tools.news_search) {
+        console.log('News ranker not available, falling back to regular search...');
+        const newsResult = await this.executeTool('news_search', {
+          query: query,
+          start_date: startDate,
+          end_date: endDate,
+          top_k: options.topK || 40
+        });
+
+        articles = newsResult.articles || newsResult.results || [];
+        console.log(`Found ${articles.length} news articles`);
+      }
+    } catch (error) {
+      console.error('Error in smart search process:', error);
     }
 
     // Format the prompt with the same options (including custom today date)

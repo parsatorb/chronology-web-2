@@ -132,10 +132,10 @@ When setting date ranges for QUERY_NEWS:
 - YOU MUST ALWAYS set both start_date and end_date parameters yourself - DO NOT rely on defaults
 - The end_date must not be after today's date (${formattedCurrentDate})
 - Choose date ranges based on the forecasting question's time context
-- For rapidly evolving events (e.g., breaking news, ongoing crises), use very tight ranges (1-2 weeks)
-- For standard recent events, use a moderate range (e.g., last 1-3 months)
-- For events with limited news coverage, use broader ranges (3-6 months or more)
-- For historical trends or long-term forecasts, use a wider range (6-12 months)
+- For rapidly evolving events (e.g., breaking news, ongoing crises), use very tight ranges (1 to 2 weeks)
+- For standard recent events, use a moderate range (e.g., 2 weeks to 1 month)
+- For events with limited news coverage, use broader ranges (1 to 3 months or more)
+- For historical trends or long-term forecasts, use a wider range (3 to 6 months)
 - For questions about specific events, focus on dates surrounding those events
 - When articles present contradictory information, prefer more recent articles
 `;

@@ -15,8 +15,8 @@ mockForecastAgent.process.mockImplementation(async (question, options) => {
     return {
       forecast: 'Test forecast with news',
       articles: [
-        { title: 'Article 1', text: 'Content 1' },
-        { title: 'Article 2', text: 'Content 2' }
+        { title: 'Article 1', content: 'Content 1' },
+        { title: 'Article 2', content: 'Content 2' }
       ],
       question
     };
@@ -33,8 +33,8 @@ mockSmartForecastAgent.process.mockImplementation(async (question) => {
     forecast: 'Smart test forecast',
     query: 'Generated search query',
     articles: [
-      { title: 'Smart Article 1', text: 'Smart Content 1' },
-      { title: 'Smart Article 2', text: 'Smart Content 2' }
+      { title: 'Smart Article 1', content: 'Smart Content 1' },
+      { title: 'Smart Article 2', content: 'Smart Content 2' }
     ],
     question
   };
@@ -173,8 +173,8 @@ describe('Forecast API', () => {
         forecast: 'Test forecast with news',
         search_result: {
           results: [
-            { title: 'Article 1', text: 'Content 1' },
-            { title: 'Article 2', text: 'Content 2' }
+            { title: 'Article 1', content: 'Content 1' },
+            { title: 'Article 2', content: 'Content 2' }
           ]
         }
       });
@@ -241,10 +241,8 @@ describe('Forecast API', () => {
         .post('/smart')
         .send({
           question: 'Will it rain tomorrow?',
-          start_date: '2025-01-01',
-          end_date: '2025-12-31'
+          today: '2025-12-31'
         });
-
       expect(response.status).toBe(200);
       expect(response.body).toEqual({
         question: 'Will it rain tomorrow?',
@@ -252,15 +250,13 @@ describe('Forecast API', () => {
         search_query: 'Generated search query',
         search_result: {
           results: [
-            { title: 'Smart Article 1', text: 'Smart Content 1' },
-            { title: 'Smart Article 2', text: 'Smart Content 2' }
+            { title: 'Smart Article 1', content: 'Smart Content 1' },
+            { title: 'Smart Article 2', content: 'Smart Content 2' }
           ]
         }
       });
       expect(mockSmartForecastAgent.process).toHaveBeenCalledWith('Will it rain tomorrow?', {
-        useNews: true,
-        startDate: '2025-01-01',
-        endDate: '2025-12-31'
+        today: '2025-12-31'
       });
     });
 
@@ -271,13 +267,8 @@ describe('Forecast API', () => {
 
       expect(response.status).toBe(200);
       expect(mockSmartForecastAgent.process).toHaveBeenCalledWith('Will it rain tomorrow?', {
-        useNews: true,
-        startDate: expect.any(String),
-        endDate: expect.any(String)
+        today: expect.any(String)
       });
-
-      // Verify the log message about default dates
-      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('(using defaults)'));
     });
 
     it('should return a 500 status when smart agent is not available', async () => {
