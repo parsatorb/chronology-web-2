@@ -118,10 +118,10 @@ async function runSearch(query, start_date, end_date) {
 }
 
 const app = express();
-const PORT = process.env.PORT || 5173;
+const PORT = process.env.BACKEND_PORT;s
 console.log(PORT);
 app.use(cors({
-	origin: 'http://localhost:5173',
+	origin: 'http://localhost:5174',
 }));
 
 // Middleware to parse JSON requests

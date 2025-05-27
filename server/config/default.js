@@ -4,9 +4,9 @@
 module.exports = {
   // Server configuration
   server: {
-    port: process.env.PORT || 5173,
+    port: process.env.BACKEND_PORT,
     cors: {
-      origin: process.env.CORS_ORIGIN || 'http://localhost:5173'
+      origin: process.env.BACKEND_PORT
     }
   },
 
