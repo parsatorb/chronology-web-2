@@ -474,6 +474,7 @@ async function initCLI() {
     tools
   );
 
+  // TODO: Add any specific configuration for enhanced smart forecast
   const enhancedSmartForecastAgent = await createAgent(
     'enhanced_smart_forecast',
     {

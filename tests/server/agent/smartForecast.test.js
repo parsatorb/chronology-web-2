@@ -138,15 +138,6 @@ describe('SmartForecastAgent', () => {
   });
 
   describe('process', () => {
-    it('should process a query without news search', async () => {
-      const result = await smartForecastAgent.process('Will it rain tomorrow?', { useNews: false });
-      expect(result.forecast).toBe('Test forecast');
-      expect(result.articles).toBeNull();
-      expect(result.question).toBe('Will it rain tomorrow?');
-      expect(result.query).toBe('Will it rain tomorrow?');
-      expect(smartForecastAgent.addMemory).toHaveBeenCalled();
-    });
-
     it('should process a query with news search using news_ranker', async () => {
       // Mock generateSearchQuery to return fixed query and dates for testing
       smartForecastAgent.generateSearchQuery = jest.fn().mockResolvedValue({

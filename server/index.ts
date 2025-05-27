@@ -77,10 +77,16 @@ async function initServer() {
     smart_forecast: null
   };
 
+  // Use common agent configuration for all agents
+  const commonAgentConfig = config.agent.common;
+
   // Create forecast agents
   agents.forecast = await createAgent(
     'forecast',
-    config.agent.forecast,
+    {
+      ...commonAgentConfig,
+      // Add any forecast-specific config here if needed
+    },
     llmProvider,
     tools
   );
@@ -88,7 +94,24 @@ async function initServer() {
   // Create smart forecast agent
   agents.smart_forecast = await createAgent(
     'smart_forecast',
-    config.agent.smart_forecast || config.agent.forecast, // Use forecast config if no specific config
+    {
+      ...commonAgentConfig,
+      // Add any smart-forecast-specific config here if needed
+    },
+    llmProvider,
+    tools
+  );
+
+  // Create enhanced smart forecast agent
+  // TODO: Add any specific configuration for enhanced smart forecast
+  agents.enhanced_smart_forecast = await createAgent(
+    'enhanced_smart_forecast',
+    {
+      ...commonAgentConfig,
+      maxRounds: 10,
+      temperature: 0.3,
+      max_tokens: 500
+    },
     llmProvider,
     tools
   );
