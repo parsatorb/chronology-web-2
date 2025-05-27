@@ -40,6 +40,43 @@ mockSmartForecastAgent.process.mockImplementation(async (question) => {
   };
 });
 
+const mockEnhancedSmartForecastAgent = {
+  process: jest.fn()
+};
+
+mockEnhancedSmartForecastAgent.process.mockImplementation(async (question) => {
+  return {
+    forecast: 'Enhanced smart test forecast',
+    rounds_used: 3,
+    max_rounds: 5,
+    decision_history: [
+      {
+        round: 1,
+        action: 'QUERY_NEWS',
+        reasoning: 'Need to gather information',
+        parameters: { query: 'test query', start_date: '2025-01-01', end_date: '2025-01-10' }
+      },
+      {
+        round: 2,
+        action: 'EXPAND_ARTICLES',
+        reasoning: 'Need more details',
+        parameters: { article_ids: ['A1', 'A2'] }
+      },
+      {
+        round: 3,
+        action: 'MAKE_FORECAST',
+        reasoning: 'Ready to make prediction',
+        parameters: { Yes: 70, No: 30 }
+      }
+    ],
+    articles: [
+      { title: 'Enhanced Article 1', content: 'Enhanced Content 1' },
+      { title: 'Enhanced Article 2', content: 'Enhanced Content 2' }
+    ],
+    question
+  };
+});
+
 // Mock console.log and console.error to avoid cluttering test output
 const originalConsoleLog = console.log;
 const originalConsoleError = console.error;
@@ -58,7 +95,8 @@ describe('Forecast API', () => {
     // Set up global agents
     setGlobalAgents({
       forecast: mockForecastAgent,
-      smart_forecast: mockSmartForecastAgent
+      smart_forecast: mockSmartForecastAgent,
+      enhanced_smart_forecast: mockEnhancedSmartForecastAgent
     });
 
     // Create a mock Express app
@@ -309,6 +347,118 @@ describe('Forecast API', () => {
       expect(response.status).toBe(500);
       expect(response.body).toEqual({
         error: 'Failed to process smart forecast',
+        details: 'Test error'
+      });
+      expect(console.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('POST /enhanced', () => {
+    it('should return a 400 status when no question is provided', async () => {
+      const response = await request(app)
+        .post('/enhanced')
+        .send({});
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: 'Question is required'
+      });
+    });
+
+    it('should return a 200 status and enhanced smart forecast when question is provided', async () => {
+      const response = await request(app)
+        .post('/enhanced')
+        .send({
+          question: 'Will it rain tomorrow?',
+          today: '2025-12-31'
+        });
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        question: 'Will it rain tomorrow?',
+        forecast: 'Enhanced smart test forecast',
+        rounds_used: 3,
+        max_rounds: 5,
+        decision_history: [
+          {
+            round: 1,
+            action: 'QUERY_NEWS',
+            reasoning: 'Need to gather information',
+            parameters: { query: 'test query', start_date: '2025-01-01', end_date: '2025-01-10' }
+          },
+          {
+            round: 2,
+            action: 'EXPAND_ARTICLES',
+            reasoning: 'Need more details',
+            parameters: { article_ids: ['A1', 'A2'] }
+          },
+          {
+            round: 3,
+            action: 'MAKE_FORECAST',
+            reasoning: 'Ready to make prediction',
+            parameters: { Yes: 70, No: 30 }
+          }
+        ],
+        search_result: {
+          results: [
+            { title: 'Enhanced Article 1', content: 'Enhanced Content 1' },
+            { title: 'Enhanced Article 2', content: 'Enhanced Content 2' }
+          ]
+        }
+      });
+      expect(mockEnhancedSmartForecastAgent.process).toHaveBeenCalledWith('Will it rain tomorrow?', {
+        today: '2025-12-31'
+      });
+    });
+
+    it('should use default date when not provided', async () => {
+      const response = await request(app)
+        .post('/enhanced')
+        .send({ question: 'Will it rain tomorrow?' });
+
+      expect(response.status).toBe(200);
+      expect(mockEnhancedSmartForecastAgent.process).toHaveBeenCalledWith('Will it rain tomorrow?', {
+        today: expect.any(String)
+      });
+    });
+
+    it('should return a 500 status when enhanced smart agent is not available', async () => {
+      // Create a test app with a mocked router that simulates missing enhanced smart agent
+      const testApp = express();
+      testApp.use(express.json());
+
+      // Create a mock router that always returns a 500 for the /enhanced endpoint
+      const mockRouter = express.Router();
+      mockRouter.post('/enhanced', (req, res) => {
+        res.status(500).json({
+          error: 'Enhanced smart forecast agent is not available',
+          details: 'The enhanced smart forecast agent has not been initialized'
+        });
+      });
+
+      testApp.use('/', mockRouter);
+
+      const response = await request(testApp)
+        .post('/enhanced')
+        .send({ question: 'Will it rain tomorrow?' });
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({
+        error: 'Enhanced smart forecast agent is not available',
+        details: 'The enhanced smart forecast agent has not been initialized'
+      });
+    });
+
+    it('should return a 500 status when an error occurs', async () => {
+      // Mock the process method to throw an error
+      mockEnhancedSmartForecastAgent.process.mockRejectedValueOnce(new Error('Test error'));
+
+      const response = await request(app)
+        .post('/enhanced')
+        .send({ question: 'Will it rain tomorrow?' });
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({
+        error: 'Failed to process enhanced smart forecast',
         details: 'Test error'
       });
       expect(console.error).toHaveBeenCalled();

@@ -14,8 +14,9 @@ function initForecastRouter(agent) {
     throw new Error('Forecast agent is required');
   }
 
-  // Get the smart forecast agent from the global agents object
+  // Get the forecast agents from the global agents object
   const smartAgent = global.agents && global.agents.smart_forecast;
+  const enhancedSmartAgent = global.agents && global.agents.enhanced_smart_forecast;
 
   /**
    * Basic forecast endpoint
@@ -153,6 +154,60 @@ function initForecastRouter(agent) {
       console.error('Error processing smart forecast:', error);
       res.status(500).json({
         error: 'Failed to process smart forecast',
+        details: error.message
+      });
+    }
+  });
+
+  /**
+   * Enhanced smart forecast endpoint with multi-round decision making
+   * POST /api/forecast/enhanced
+   */
+  router.post('/enhanced', async (req, res) => {
+    try {
+      // If enhanced smart agent is not available, return an error
+      if (!enhancedSmartAgent) {
+        return res.status(500).json({
+          error: 'Enhanced smart forecast agent is not available',
+          details: 'The enhanced smart forecast agent has not been initialized'
+        });
+      }
+
+      let { question, today } = req.body;
+
+      if (!question) {
+        return res.status(400).json({
+          error: 'Question is required'
+        });
+      }
+
+      // Format dates as YYYY-MM-DD
+      const formatDate = (date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      };
+
+      // Get today's date if not provided
+      if (!today) {
+        today = formatDate(new Date());
+      }
+
+      const result = await enhancedSmartAgent.process(question, { today });
+
+      res.json({
+        question: question,
+        forecast: result.forecast,
+        rounds_used: result.rounds_used,
+        max_rounds: result.max_rounds,
+        decision_history: result.decision_history,
+        search_result: { results: result.articles || [] }
+      });
+    } catch (error) {
+      console.error('Error processing enhanced smart forecast:', error);
+      res.status(500).json({
+        error: 'Failed to process enhanced smart forecast',
         details: error.message
       });
     }
