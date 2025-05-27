@@ -231,6 +231,9 @@ Provide your answer in the following format:
    */
   async process(question, options = {}) {
     console.log(`Processing smart forecast question: ${question}`);
+    this.articleDatabase.clear();
+    this.nextArticleId = 1;
+    this.expandedArticleIds.clear();
 
     let articles = null;
     let query = question;
