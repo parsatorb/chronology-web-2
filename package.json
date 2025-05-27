@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",
+    "@polymarket/clob-client": "^4.15.0",
     "@vue/compiler-sfc": "^3.5.13",
     "async": "^3.2.6",
     "axios": "^1.7.7",

@@ -2,7 +2,9 @@
  * Main server entry point
  */
 const path = require('node:path');
+import e from 'express';
 import express, { Request, Response } from 'express';
+import { EnhancedSmartForecastAgent } from './agent';
 const cors = require('cors');
 require('dotenv').config();
 
@@ -74,7 +76,8 @@ async function initServer() {
   console.log('Initializing agents...');
   const agents = {
     forecast: null,
-    smart_forecast: null
+    smart_forecast: null,
+    enhanced_smart_forecast: null
   };
 
   // Use common agent configuration for all agents

@@ -53,8 +53,8 @@ interface MyTaskState extends TaskState { // Ensure it extends TaskState
 }
 const initialStateFactory = (): MyTaskState => ({ eventCount: 0 });
 
-// Initialize with persistence (e.g., in a 'telemetry_data' subdirectory)
-const telemetry = new TelemetryService<any, LogCategory, MyTaskState>('./telemetry_data', initialStateFactory);
+// Initialize with persistence (e.g., in a 'telemetry_logs' subdirectory)
+const telemetry = new TelemetryService<any, LogCategory, MyTaskState>('./telemetry_logs', initialStateFactory);
 
 // Register a handler to count events and track last event type
 telemetry.registerHandler('*', (currentState, logEntry) => {
