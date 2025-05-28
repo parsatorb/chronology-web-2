@@ -6,21 +6,12 @@ import express, { Request, Response, Router } from 'express';
 import { initForecastRouter, setGlobalAgents } from './forecast';
 import initPolymarketRouter from './polymarket';
 
-interface Agent {
-  getMetadata: () => Record<string, any>;
-  [key: string]: any;
-}
-
-interface AgentsMap {
-  [agentType: string]: Agent;
-}
-
 /**
  * Initialize the API router with the given agents
  * @param agents - Map of agent types to agent instances
  * @returns The initialized router
  */
-function initApiRouter(agents: AgentsMap = {}): Router {
+function initApiRouter(agents: any = {}): Router {
   const router = express.Router();
 
   // Store agents globally for cross-router access
@@ -45,6 +36,7 @@ function initApiRouter(agents: AgentsMap = {}): Router {
     const agentInfo: Record<string, any> = {};
 
     for (const [agentType, agent] of Object.entries(agents)) {
+      //@ts-ignore TODO: Need to convert agent to typescript 
       agentInfo[agentType] = agent.getMetadata();
     }
 

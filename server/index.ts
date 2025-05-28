@@ -27,7 +27,7 @@ const { createTools } = require('./tools');
 const { createAgent } = require('./agent');
 
 // Import API router
-const initApiRouter = require('./api');
+import initApiRouter from './api';
 
 /**
  * Initialize the server
