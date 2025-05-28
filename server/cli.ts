@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-
+//@ts-nocheck -- TODO: Convert to typescript properly
 /**
  * Command-line interface for the server
  */
 const readline = require('readline');
 require('dotenv').config();
 
-const { createLLMProvider } = require('./llm');
+import { createLLMProvider } from './llm';
 const { createTools } = require('./tools');
 const { createAgent } = require('./agent');
 const config = require('./config/default');
@@ -29,14 +29,14 @@ const rl = readline.createInterface({
  * @param {number} daysAgo - Number of days ago for default start date
  * @returns {Object} - Object containing parsed dates and question
  */
-function parseDateParameters(rawInput, daysAgo = 20) {
+function parseDateParameters(rawInput:string, daysAgo = 20) {
   // Get today's date and X days ago for default date range
   const today = new Date();
   const pastDate = new Date();
   pastDate.setDate(today.getDate() - daysAgo);
 
   // Format dates as YYYY-MM-DD
-  const formatDate = (date) => {
+  const formatDate = (date: Date) => {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
@@ -78,7 +78,7 @@ function parseDateParameters(rawInput, daysAgo = 20) {
  * @param {Object} context - The CLI context
  * @param {string} question - The question to forecast
  */
-async function handleForecast(context, question) {
+async function handleForecast(context: any, question: string) {
   console.log(`Making forecast: "${question}"`);
 
   try {
@@ -96,7 +96,7 @@ async function handleForecast(context, question) {
  * @param {string} rawInput - The raw input without the command prefix
  * @param {boolean} isSmart - Whether this is a smart forecast
  */
-async function handleForecastWithNews(context, rawInput, isSmart = false) {
+async function handleForecastWithNews(context: any, rawInput: string, isSmart = false) {
   const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput);
 
   const forecastType = isSmart ? 'smart forecast' : 'forecast';
@@ -120,7 +120,7 @@ async function handleForecastWithNews(context, rawInput, isSmart = false) {
 
     if (result.articles && result.articles.length > 0) {
       console.log('\nRelevant articles:');
-      result.articles.forEach((article, index) => {
+      result.articles.forEach((article: any, index: number) => {
         console.log(`${index + 1}. ${agent.formatArticle(article, `A${index + 1}`)}`);
       });
     } else {

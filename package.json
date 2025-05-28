@@ -11,7 +11,7 @@
     "dev:backend": "nodemon --watch 'server/**/*' --exec 'ts-node -r tsconfig-paths/register' server/index.ts",
     "build:backend": "tsc -p server/tsconfig.json",
     "start": "node dist/server/index.js",
-    "cli": "node server/cli.js",
+    "cli": "tsx server/cli.ts",
     "postinstall": "npm run build",
     "test": "jest"
   },

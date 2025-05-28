@@ -18,7 +18,7 @@ console.log('PORT:', process.env.PORT);
 const config = require('./config/default');
 
 // Import LLM providers
-const { createLLMProvider } = require('./llm');
+import { createLLMProvider } from './llm';
 
 // Import tools
 const { createTools } = require('./tools');
