@@ -16,14 +16,13 @@ interface TaskViewProps {
 function generateMockChartData() {
   const days = 10
   const data = []
-  const baseValue = 0.5
   
   for (let i = 0; i < days; i++) {
     const date = new Date()
     date.setDate(date.getDate() - (days - i - 1))
     
-    const forecast = baseValue + (Math.random() - 0.5) * 0.2
-    const uncertainty = Math.random() * 0.1 + 0.05
+    const forecast = Math.random()
+    const uncertainty = Math.random() * 0.1
     
     data.push({
       date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -61,15 +60,18 @@ export function TaskView({ task }: TaskViewProps) {
         question: query,
         start_date: format(startDate, 'yyyy-MM-dd'),
         end_date: format(endDate, 'yyyy-MM-dd'),
+        top_k: 5,
       })
     }
   }
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">{task.name}</h1>
-      
-      <div className="space-y-4 mb-6">
+    <div className="p-6 flex space-x-6"> 
+      {/* Left Column */}
+      <div className="flex-1 p-4 rounded-lg"> 
+        <h1 className="text-2xl font-bold mb-6">{task.name}</h1>
+        
+        <div className="space-y-4 mb-6">
         <div>
           <label className="block text-sm font-medium mb-2">Query</label>
           <div className="flex gap-2">
@@ -118,6 +120,12 @@ export function TaskView({ task }: TaskViewProps) {
           <ForecastChart data={chartData} />
         </div>
       )}
+      </div>
+
+
+      <div className="flex-1 p-4 rounded-lg"> 
+        <h1 className="text-xl font-semibold mb-4">Polymarket</h1>
+      </div>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, MoreHorizontal, Trash2 } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/hooks/redux'
 import { addTask, deleteTask, selectTask } from '@/store/features/tasks/tasksSlice'
@@ -29,13 +29,16 @@ export function Sidebar({ open }: SidebarProps) {
   const testMode = useAppSelector((state) => state.app.testMode)
   const [tasksOpen, setTasksOpen] = useState(true)
   const [telemetryOpen, setTelemetryOpen] = useState(false)
-  const [newTaskName, setNewTaskName] = useState('')
+  const [counter, setCounter] = useState(2)
+  const [newTaskName, setNewTaskName] = useState('New Task')
   const [isCreatingTask, setIsCreatingTask] = useState(false)
 
   const handleCreateTask = () => {
     if (newTaskName.trim()) {
       dispatch(addTask({ name: newTaskName.trim() }))
-      setNewTaskName('')
+      setCounter(counter + 1) // Update counter based on current tasks
+      console.log(counter)
+      setNewTaskName('New Task ' + counter)
       setIsCreatingTask(false)
     }
   }
@@ -51,6 +54,14 @@ export function Sidebar({ open }: SidebarProps) {
   const handleSelectTask = (taskId: string) => {
     dispatch(selectTask(taskId))
   }
+
+
+  // Assuming for now tasks only change by adding a new task, set active task to latest task
+  useEffect(() => {
+    if (tasks.length > 0) {
+      dispatch(selectTask(tasks[tasks.length - 1].id))
+    }
+  }, [tasks])
 
   if (!open) return null
 
@@ -68,7 +79,7 @@ export function Sidebar({ open }: SidebarProps) {
               variant="ghost"
               size="icon"
               className="h-6 w-6"
-              onClick={() => setIsCreatingTask(true)}
+              onClick={() => {setIsCreatingTask(true);setTasksOpen(true)}}
             >
               <Plus className="h-4 w-4" />
             </Button>
@@ -79,7 +90,7 @@ export function Sidebar({ open }: SidebarProps) {
                 <Input
                   value={newTaskName}
                   onChange={(e) => setNewTaskName(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleCreateTask()}
+                  onKeyUp={(e) => e.key === 'Enter' && handleCreateTask()}
                   placeholder="Task name"
                   autoFocus
                 />

@@ -13,6 +13,7 @@ export interface ForecastRequest {
   question: string
   start_date: string
   end_date: string
+  top_k: number
 }
 
 export interface ForecastResponse {
@@ -29,7 +30,7 @@ export const forecastApi = createApi({
   endpoints: (builder) => ({
     getForecast: builder.mutation<ForecastResponse, ForecastRequest>({
       query: (body) => ({
-        url: '/forecast/smart',
+        url: '/forecast/v2',
         method: 'POST',
         body,
       }),

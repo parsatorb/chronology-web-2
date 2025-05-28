@@ -1,31 +1,37 @@
 /**
  * Unit tests for the API Router
  */
-const express = require('express');
-const request = require('supertest');
-const initApiRouter = require('../../../server/api/index');
+import express, { Express } from 'express';
+import { Request, Response } from 'express';
+import request from 'supertest';
+import initApiRouter from '../../../server/api/index';
+import * as forecastModule from '../../../server/api/forecast';
 
-// Mock the forecast module
 jest.mock('../../../server/api/forecast');
 
+interface Agent {
+  getMetadata: () => {
+    name: string;
+    description: string;
+    tools: any[];
+  };
+}
+
 describe('API Router', () => {
-  let app;
-  let mockForecastAgent;
+  let app: Express;
+  let mockForecastAgent: Agent;
 
   beforeEach(() => {
-    // Reset mocks
     jest.clearAllMocks();
-
-    // Set up the mock implementation
-    const forecastModule = require('../../../server/api/forecast');
 
     // Create a mock router with routes
     const mockRouter = express.Router();
-    mockRouter.get('/test', (req, res) => res.json({ message: 'test' }));
-
+    mockRouter.get('/test', (_req: Request, res: Response) => {
+      res.json({ message: 'test' });
+    });
     // Mock the forecast module functions
-    forecastModule.initForecastRouter.mockImplementation(() => mockRouter);
-    forecastModule.setGlobalAgents.mockImplementation(() => { });
+    (forecastModule.initForecastRouter as jest.Mock).mockImplementation(() => mockRouter);
+    (forecastModule.setGlobalAgents as jest.Mock).mockImplementation(() => {});
 
     // Create a mock forecast agent
     mockForecastAgent = {
@@ -59,8 +65,7 @@ describe('API Router', () => {
 
   describe('GET /api/agents', () => {
     it('should return a 200 status and agent information', async () => {
-      // Create a custom mock for this test
-      const mockAgent = {
+      const mockAgent: Agent = {
         getMetadata: jest.fn().mockReturnValue({
           name: 'forecast',
           description: 'Forecast agent for testing',
@@ -68,13 +73,11 @@ describe('API Router', () => {
         })
       };
 
-      // Create a new app with a direct implementation
       const testApp = express();
       testApp.use(express.json());
 
-      // Create a router that directly calls the mock
       const router = express.Router();
-      router.get('/agents', (req, res) => {
+      router.get('/agents', (_req, res) => {
         const agentInfo = {
           forecast: mockAgent.getMetadata()
         };
@@ -96,20 +99,15 @@ describe('API Router', () => {
         }
       });
 
-      // Verify the mock was called
       expect(mockAgent.getMetadata).toHaveBeenCalled();
     });
 
     it('should return an empty object when no agents are provided', async () => {
-      // Create a completely new app with an empty agents object
       const testApp = express();
       testApp.use(express.json());
 
-      // Create a new router with an empty agents object
       const router = express.Router();
-
-      // Add the agents endpoint that returns an empty object
-      router.get('/agents', (req, res) => {
+      router.get('/agents', (_req, res) => {
         res.json({ agents: {} });
       });
 
@@ -136,26 +134,20 @@ describe('API Router', () => {
         forecast: mockForecastAgent
       });
 
-      // Check that the router has the forecast route
       const routes = router.stack
-        .filter(layer => layer.route || (layer.name === 'router' && layer.handle.stack))
-        .map(layer => {
+        .filter((layer: any) => layer.route || (layer.name === 'router' && layer.handle.stack))
+        .map((layer: any) => {
           if (layer.route) {
             return layer.route.path;
           } else if (layer.name === 'router') {
-            // This is a mounted router
             return layer.regexp.toString();
           }
           return null;
         });
 
-      // The router should have at least the health and agents routes
       expect(routes).toContain('/health');
       expect(routes).toContain('/agents');
-
-      // Check that there's a router mounted at /forecast
-      // The regexp for a mounted router at /forecast would include this pattern
-      expect(routes.some(route => route.includes('/forecast'))).toBe(true);
+      expect(routes.some((route: string | null) => route?.includes('/forecast'))).toBe(true);
     });
   });
 });

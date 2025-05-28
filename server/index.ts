@@ -38,7 +38,7 @@ async function initServer() {
   const app = express();
 
   // Configure middleware
-  app.use(cors(config.server.cors));
+  app.use(cors());
   app.use(express.json());
 
   // Initialize LLM provider

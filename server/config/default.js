@@ -6,7 +6,7 @@ module.exports = {
   server: {
     port: process.env.BACKEND_PORT,
     cors: {
-      origin: process.env.BACKEND_PORT
+      origin: "http://localhost:" + process.env.FRONTEND_PORT,
     }
   },
 
