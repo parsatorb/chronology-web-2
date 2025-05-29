@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, Dispatch, SetStateAction } from 'react'
 import { format } from 'date-fns'
 import { Task } from '@/store/features/tasks/tasksSlice'
 import { useGetForecastMutation } from '@/store/features/forecast/forecastSlice'
@@ -10,6 +10,8 @@ import { useAppSelector } from '@/hooks/redux'
 
 interface TaskViewProps {
   task: Task
+  query: string
+  setQuery: Dispatch<SetStateAction<string>>
 }
 
 // Mock data generator - in a real implementation, this would parse the forecast response
@@ -35,16 +37,14 @@ function generateMockChartData() {
   return data
 }
 
-export function TaskView({ task }: TaskViewProps) {
+export function TaskView({ task, query, setQuery }: TaskViewProps) {
   const testMode = useAppSelector((state) => state.app.testMode)
-  const [query, setQuery] = useState('')
   const [startDate, setStartDate] = useState<Date | undefined>(
     new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) // 10 days ago
   )
   const [endDate, setEndDate] = useState<Date | undefined>(new Date())
   const [getForecast, { data, isLoading, error }] = useGetForecastMutation()
 
-  
   // Determine chart data based on testMode and data availability
   let chartData = data?.forecast || (testMode ? generateMockChartData() : undefined)
 
@@ -66,12 +66,10 @@ export function TaskView({ task }: TaskViewProps) {
   }
 
   return (
-    <div className="p-6 flex space-x-6"> 
-      {/* Left Column */}
-      <div className="flex-1 p-4 rounded-lg"> 
-        <h1 className="text-2xl font-bold mb-6">{task.name}</h1>
-        
-        <div className="space-y-4 mb-6">
+    <div className="flex-1 min-w-0 p-4 rounded-lg">
+      <h1 className="text-2xl font-bold mb-6">{task.name}</h1>
+
+      <div className="space-y-4 mb-6">
         <div>
           <label className="block text-sm font-medium mb-2">Query</label>
           <div className="flex gap-2">
@@ -90,17 +88,11 @@ export function TaskView({ task }: TaskViewProps) {
         <div className="flex gap-4">
           <div>
             <label className="block text-sm font-medium mb-2">Start Date</label>
-            <DatePicker
-              date={startDate}
-              onDateChange={setStartDate}
-            />
+            <DatePicker date={startDate} onDateChange={setStartDate} />
           </div>
           <div>
             <label className="block text-sm font-medium mb-2">End Date</label>
-            <DatePicker
-              date={endDate}
-              onDateChange={setEndDate}
-            />
+            <DatePicker date={endDate} onDateChange={setEndDate} />
           </div>
         </div>
       </div>
@@ -113,19 +105,13 @@ export function TaskView({ task }: TaskViewProps) {
 
       {chartData && (
         <div className="space-y-6">
-          <div className="p-4 bg-muted rounded-md">
+          <div className="p-4 bg-secondary-50 dark:bg-secondary rounded-md">
             <h3 className="font-semibold mb-2">Forecast Result</h3>
           </div>
-          
+
           <ForecastChart data={chartData} />
         </div>
       )}
-      </div>
-
-
-      <div className="flex-1 p-4 rounded-lg"> 
-        <h1 className="text-xl font-semibold mb-4">Polymarket</h1>
-      </div>
     </div>
   )
 }

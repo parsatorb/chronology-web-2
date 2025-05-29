@@ -1,5 +1,5 @@
 import { useAppSelector } from '@/hooks/redux'
-import { TaskView } from '@/components/tasks/TaskView'
+import { TaskContainer } from '../tasks/TaskContainer'
 
 export function MainContent() {
   const selectedTaskId = useAppSelector((state) => state.tasks.selectedTaskId)
@@ -24,7 +24,7 @@ export function MainContent() {
 
   return (
     <div className="flex-1 overflow-auto">
-      <TaskView task={selectedTask} />
+      <TaskContainer task={selectedTask} />
     </div>
   )
 }

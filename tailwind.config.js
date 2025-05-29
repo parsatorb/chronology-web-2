@@ -13,7 +13,11 @@ module.exports = {
       center: true,
       padding: "2rem",
       screens: {
+        "2xs": "320px",
         "2xl": "1400px",
+        "3xl": "1600px",
+        "4xl": "1800px",
+        "5xl": "2000px",
       },
     },
     extend: {
@@ -24,10 +28,14 @@ module.exports = {
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {
+          50: "hsl(var(--primary-50))",
+          200: "hsl(var(--primary-200))",
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
         },
         secondary: {
+          50: "hsl(var(--secondary-50))",
+          200: "hsl(var(--secondary-200))",
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
         },

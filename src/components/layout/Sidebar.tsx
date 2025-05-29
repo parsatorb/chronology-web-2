@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronRight, Plus, MoreHorizontal, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus, MoreHorizontal, Trash2, Sun, Moon } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/hooks/redux'
 import { addTask, deleteTask, selectTask } from '@/store/features/tasks/tasksSlice'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { toggleTestMode } from '@/store/features/app/appSlice'
+import { toggleTestMode, toggleTheme } from '@/store/features/app/appSlice'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +27,7 @@ export function Sidebar({ open }: SidebarProps) {
   const tasks = useAppSelector((state) => state.tasks.tasks)
   const selectedTaskId = useAppSelector((state) => state.tasks.selectedTaskId)
   const testMode = useAppSelector((state) => state.app.testMode)
+  const theme = useAppSelector((state) => state.app.theme)
   const [tasksOpen, setTasksOpen] = useState(true)
   const [telemetryOpen, setTelemetryOpen] = useState(false)
   const [counter, setCounter] = useState(2)
@@ -55,6 +56,9 @@ export function Sidebar({ open }: SidebarProps) {
     dispatch(selectTask(taskId))
   }
 
+  const handleToggleTheme = () => {
+    dispatch(toggleTheme())
+  }
 
   // Assuming for now tasks only change by adding a new task, set active task to latest task
   useEffect(() => {
@@ -66,8 +70,8 @@ export function Sidebar({ open }: SidebarProps) {
   if (!open) return null
 
   return (
-    <div className="w-64 border-r bg-background p-4">
-      <div className="space-y-4">
+    <div className="w-64 border-r bg-background-darker p-4 flex flex-col">
+      <div className="flex-grow space-y-4">
         {/* Tasks Section */}
         <Collapsible open={tasksOpen} onOpenChange={setTasksOpen}>
           <div className="flex items-center justify-between">
@@ -163,6 +167,18 @@ export function Sidebar({ open }: SidebarProps) {
             <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
           </label>
         </div>
+      </div>
+      {/* Light Mode Toggle */}
+      <div className="mt-auto flex items-center justify-between pt-4">
+        <span className="font-semibold">Light Mode</span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-6 w-6"
+          onClick={handleToggleTheme}
+        >
+          {theme === 'light' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </Button>
       </div>
     </div>
   )
