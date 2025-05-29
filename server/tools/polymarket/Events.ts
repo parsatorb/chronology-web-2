@@ -33,8 +33,9 @@ class PolymarketEventSearchTool extends BaseTool {
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status} - ${response.statusText}`);
       }
-
+      console.log(`PolymarketEventSearchTool: Fetched events from ${url}`);
       const data: PolymarketEvent[] = await response.json();
+      console.log(`PolymarketEventSearchTool: Received `, data);
       
       return {
         success: true,
@@ -209,6 +210,7 @@ class PolymarketEventSearchTool extends BaseTool {
     return this.execute({
       ...params,
       active: true,
+      closed: false,
       volume_min: minVolume
     });
   }
