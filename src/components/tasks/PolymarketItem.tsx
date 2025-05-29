@@ -53,6 +53,7 @@ const PolymarketItem: React.FC<PolymarketItemProps> = ({ event, onQuerySelect })
         <div className="space-y-3 max-h-48 overflow-y-auto pr-2">
           {[...event.markets]
             .filter((market: PolymarketMarket) => market.active)
+            .filter((market: PolymarketMarket) => market.bestAsk - market.spread > 0)
             .sort((a, b) => (b.bestAsk || 0) - (a.bestAsk || 0))
             .map((market: PolymarketMarket) => (
               <div key={market.id} className="border rounded-md p-3 bg-muted">

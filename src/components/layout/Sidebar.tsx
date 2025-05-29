@@ -70,7 +70,7 @@ export function Sidebar({ open }: SidebarProps) {
   if (!open) return null
 
   return (
-    <div className="w-64 border-r bg-background-darker p-4 flex flex-col">
+    <div className="w-64 border-r bg-background p-4 flex flex-col">
       <div className="flex-grow space-y-4">
         {/* Tasks Section */}
         <Collapsible open={tasksOpen} onOpenChange={setTasksOpen}>
