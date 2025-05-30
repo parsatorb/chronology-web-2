@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import PolymarketItem from './PolymarketItem';
-import { PolymarketEvent } from '@/shared/types/PolymarketEventSearch.types';
+import { PolymarketEvent, PolymarketMarket } from '@/shared/types/PolymarketEventSearch.types';
 import { useGetTrendingPolymarketEventsQuery, useGetNewestPolymarketEventsQuery } from '@/store/features/polymarket/polymarketApiSlice';
 import { Button } from '@/components/ui/button';
 
 interface PolymarketGridProps {
-  onQuerySelect: (question: string) => void;
+  onQuerySelect: (market: PolymarketMarket) => void;
 }
 
 type EventType = 'trending' | 'newest';
@@ -28,27 +28,30 @@ const PolymarketGrid: React.FC<PolymarketGridProps> = ({ onQuerySelect }) => {
   }
 
   return (
-    <div className="p-4">
-      <div className="flex justify-left mb-4 space-x-2">
-        <Button
-          onClick={() => setEventType('trending')}
-          variant={eventType === 'trending' ? 'default' : 'outline'}
-        >
-          Trending
-        </Button>
-        <Button
-          onClick={() => setEventType('newest')}
-          variant={eventType === 'newest' ? 'default' : 'outline'}
-        >
-          Newest
-        </Button>
+    <>
+      <h1 className="text-xl font-semibold">Polymarket</h1>
+      <div className="p-4">
+        <div className="flex justify-left mb-4 space-x-2">
+          <Button
+            onClick={() => setEventType('trending')}
+            variant={eventType === 'trending' ? 'default' : 'outline'}
+          >
+            Trending
+          </Button>
+          <Button
+            onClick={() => setEventType('newest')}
+            variant={eventType === 'newest' ? 'default' : 'outline'}
+          >
+            Newest
+          </Button>
+        </div>
+        <div className="grid md:grid-cols-1 lg:grid-cols-2 3xl:grid-cols-3 gap-6 bg-background text-foreground">
+          {events.map((event: PolymarketEvent) => (
+            <PolymarketItem key={event.id} event={event} onQuerySelect={onQuerySelect} />
+          ))}
+        </div>
       </div>
-      <div className="grid md:grid-cols-1 lg:grid-cols-2 3xl:grid-cols-3 gap-6 bg-background text-foreground">
-        {events.map((event: PolymarketEvent) => (
-          <PolymarketItem key={event.id} event={event} onQuerySelect={onQuerySelect} />
-        ))}
-      </div>
-    </div>
+    </> 
   );
 };
 

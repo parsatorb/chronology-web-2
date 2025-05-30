@@ -253,6 +253,55 @@ export class TelemetryService<
   }
 
   /**
+   * Retrieves all state snapshots for a specific task, sorted chronologically.
+   * This method reads directly from the persisted .state_snapshots.jsonl file.
+   *
+   * @param taskId The ID of the task.
+   * @returns A promise that resolves to a read-only array of state snapshots,
+   *          or an empty array if no snapshots are found or persistence is disabled,
+   *          or undefined if there's a critical error reading the file.
+   */
+  public async getTaskStateSnapshots(
+    taskId: string
+  ): Promise<ReadonlyArray<Readonly<StateSnapshot<TState>>> | undefined> {
+    if (!this.isPersistenceEnabled || !this.persistenceDir) {
+      // If persistence is not enabled, there are no snapshot files to read.
+      // Depending on strictness, could also check if task is in memory and has a state,
+      // but snapshots are inherently tied to persistence in this design.
+      return [];
+    }
+
+    // No need to call _ensureTaskLoaded as we are reading the snapshot file directly.
+    // _ensureTaskLoaded is more for ensuring the *current* state and logs are in memory.
+
+    const stateSnapshotsFilePath = path.join(this.persistenceDir, `${taskId}.state_snapshots.jsonl`);
+    const snapshots: StateSnapshot<TState>[] = [];
+
+    try {
+      const stateFileContent = await fs.readFile(stateSnapshotsFilePath, 'utf-8');
+      const stateLines = stateFileContent.split('\n').filter(line => line.trim() !== '');
+      for (const line of stateLines) {
+        try {
+          snapshots.push(JSON.parse(line) as StateSnapshot<TState>);
+        } catch (parseError) {
+          console.error(`[TelemetryService] Error parsing state snapshot for ${taskId} from ${stateSnapshotsFilePath}:`, parseError, `Line: "${line}"`);
+          // Optionally, continue to parse other lines or re-throw
+        }
+      }
+      snapshots.sort((a, b) => a.timestamp - b.timestamp); // Ensure sorted by timestamp
+      return Object.freeze(snapshots.map(s => Object.freeze({ ...s })));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        // File not found is a valid scenario (e.g., task exists but has no state changes logged yet, or no logs at all)
+        return []; // Return empty array, indicating no snapshots found
+      }
+      // For other errors (e.g., permission issues), log and return undefined or re-throw
+      console.error(`[TelemetryService] Error reading state snapshots file ${stateSnapshotsFilePath} for ${taskId}:`, error);
+      return undefined; // Indicates an actual error occurred during file access/reading
+    }
+  }
+
+  /**
    * Gets a list of all task IDs. If persistence is enabled, this includes task IDs
    * from both in-memory tasks and by scanning the persistence directory for
    * .log.jsonl or .state_snapshots.jsonl files.

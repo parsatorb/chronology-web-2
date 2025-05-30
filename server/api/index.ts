@@ -5,6 +5,7 @@
 import express, { Request, Response, Router } from 'express';
 import { initForecastRouter, setGlobalAgents } from './forecast';
 import initPolymarketRouter from './polymarket';
+import telemetryRouter from './telemetry'; // Import the new telemetry router
 
 /**
  * Initialize the API router with the given agents
@@ -47,6 +48,9 @@ function initApiRouter(agents: any = {}): Router {
 
   // Add polymarket routes
   router.use('/polymarket', initPolymarketRouter());
+
+  // Add telemetry routes
+  router.use('/telemetry', telemetryRouter);
 
   return router;
 }

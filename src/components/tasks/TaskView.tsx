@@ -1,117 +1,111 @@
-import { useState, Dispatch, SetStateAction } from 'react'
-import { format } from 'date-fns'
+import { useState, Dispatch, SetStateAction, useEffect, useCallback } from 'react'
 import { Task } from '@/store/features/tasks/tasksSlice'
-import { useGetForecastMutation } from '@/store/features/forecast/forecastSlice'
+import { useGetForecastMutation, ForecastResponse } from '@/store/features/forecast/forecastSlice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { DatePicker } from '@/components/ui/date-picker'
 import { ForecastChart } from '@/components/charts/ForecastChart'
 import { useAppSelector } from '@/hooks/redux'
+import { PolymarketMarket } from '@/shared/types/PolymarketEventSearch.types'
 
 interface TaskViewProps {
   task: Task
-  query: string
-  setQuery: Dispatch<SetStateAction<string>>
+  market: PolymarketMarket | null
+  onForecastStatusChange: (isActiveOrCompleted: boolean) => void // New prop
 }
 
-// Mock data generator - in a real implementation, this would parse the forecast response
-function generateMockChartData() {
-  const days = 10
-  const data = []
-  
-  for (let i = 0; i < days; i++) {
-    const date = new Date()
-    date.setDate(date.getDate() - (days - i - 1))
-    
-    const forecast = Math.random()
-    const uncertainty = Math.random() * 0.1
-    
-    data.push({
-      date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      forecast: Math.max(0, Math.min(1, forecast)),
-      upperBound: Math.min(1, forecast + uncertainty),
-      lowerBound: Math.max(0, forecast - uncertainty),
-    })
-  }
-  
-  return data
-}
-
-export function TaskView({ task, query, setQuery }: TaskViewProps) {
+export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps) { // Updated props
   const testMode = useAppSelector((state) => state.app.testMode)
-  const [startDate, setStartDate] = useState<Date | undefined>(
-    new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) // 10 days ago
-  )
-  const [endDate, setEndDate] = useState<Date | undefined>(new Date())
-  const [getForecast, { data, isLoading, error }] = useGetForecastMutation()
+  const [tokenId, setTokenId] = useState<string>("")
+  const [limit, setLimit] = useState<number>(30)
+  const [query, setQuery] = useState<string>("");
 
-  // Determine chart data based on testMode and data availability
-  let chartData = data?.forecast || (testMode ? generateMockChartData() : undefined)
+  const [getForecast, { data: forecastData, isLoading, error }] = useGetForecastMutation()
+  const isForecastActiveOrCompleted = isLoading || !!forecastData;
+
+  // Effect to notify parent about forecast status change
+  useEffect(() => {
+    onForecastStatusChange(isForecastActiveOrCompleted);
+  }, [isForecastActiveOrCompleted, onForecastStatusChange]);
+
+  useEffect(() => {
+    if (market) {
+      setQuery(market.question || "");
+      setTokenId(JSON.parse(market.clobTokenIds)[0] || null);
+    }
+  }, [market]);
 
   const handleSubmit = async () => {
-    if (!query.trim() || !startDate || !endDate) return
+    if (!query.trim()) {
+      // Basic validation
+      alert("Please enter a question and a market ID.");
+      return;
+    }
 
     if (testMode) {
-      // Mock data
-      return generateMockChartData()
-    } else {
-      // Real API call
-      await getForecast({
-        question: query,
-        start_date: format(startDate, 'yyyy-MM-dd'),
-        end_date: format(endDate, 'yyyy-MM-dd'),
-        top_k: 5,
-      })
+      console.log("Test mode: Skipping actual API call for forecast-compare.");
+      // Here you could set mock ForecastResponse data if needed for testing UI
+      // For example: setMockForecastData(generateMockForecastResponse());
+      return;
     }
+    
+    await getForecast({
+      question: query,
+      tokenId: tokenId,
+      limit: limit,
+    })
   }
 
   return (
-    <div className="flex-1 min-w-0 p-4 rounded-lg">
+    <div className="flex-1 min-w-0 p-4 md:p-6 rounded-lg">
       <h1 className="text-2xl font-bold mb-6">{task.name}</h1>
 
-      <div className="space-y-4 mb-6">
-        <div>
-          <label className="block text-sm font-medium mb-2">Query</label>
-          <div className="flex gap-2">
+      <div className="space-y-4 mb-6 p-4 border rounded-lg bg-card shadow">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+          <div>
+            <label htmlFor="task-query-input" className="block text-sm font-medium mb-1 text-muted-foreground">Forecast Question</label>
             <Input
+              id="task-query-input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Enter your forecast question"
+              disabled={isForecastActiveOrCompleted}
               onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
             />
-            <Button onClick={handleSubmit} disabled={isLoading}>
-              {isLoading ? 'Loading...' : 'Submit'}
+          </div>
+          <div>
+            <label htmlFor="task-tokenid-input" className="block text-sm font-medium mb-1 text-muted-foreground">Token ID (Optional, include for Polymarket comparison)</label>
+            <Input
+              id="task-tokenid-input"
+              value={tokenId}
+              onChange={(e) => setTokenId(e.target.value)}
+              placeholder="Enter token ID"
+              disabled={isForecastActiveOrCompleted}
+              onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
+            />
+          </div>
+          <div>
+            <label htmlFor="task-limit-input" className="block text-sm font-medium mb-1 text-muted-foreground">Number of days to analyze</label>
+            <Input
+              id="task-limit-input"
+              type="number"
+              value={limit}
+              onChange={(e) => setLimit(parseInt(e.target.value, 10) || 0)}
+              placeholder="e.g., 30"
+              disabled={isForecastActiveOrCompleted}
+              onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
+            />
+          </div>
+          {!isForecastActiveOrCompleted && (
+            <Button onClick={handleSubmit} disabled={isLoading} className="w-full md:w-auto">
+              {isLoading ? 'Loading Forecast...' : 'Get Forecast'}
             </Button>
-          </div>
-        </div>
-
-        <div className="flex gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-2">Start Date</label>
-            <DatePicker date={startDate} onDateChange={setStartDate} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-2">End Date</label>
-            <DatePicker date={endDate} onDateChange={setEndDate} />
-          </div>
+          )}
         </div>
       </div>
+      
+      {/* ForecastChart now receives data, isLoading, and error as props */}
+      <ForecastChart data={forecastData} isLoading={isLoading} error={error} />
 
-      {error && (
-        <div className="mb-6 p-4 bg-destructive/10 text-destructive rounded-md">
-          Error: {(error as any).data?.error || 'Failed to fetch forecast'}
-        </div>
-      )}
-
-      {chartData && (
-        <div className="space-y-6">
-          <div className="p-4 bg-secondary-50 dark:bg-secondary rounded-md">
-            <h3 className="font-semibold mb-2">Forecast Result</h3>
-          </div>
-
-          <ForecastChart data={chartData} />
-        </div>
-      )}
     </div>
   )
 }

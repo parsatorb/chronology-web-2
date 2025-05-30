@@ -5,13 +5,10 @@ import { formatVolume } from '@/lib/utils'; // Import the formatVolume function
 
 interface PolymarketItemProps {
   event: PolymarketEvent;
-  onQuerySelect: (question: string) => void;
+  onQuerySelect: (question: PolymarketMarket) => void;
 }
 
 const PolymarketItem: React.FC<PolymarketItemProps> = ({ event, onQuerySelect }) => {
-  const handleUseAsQuery = (marketQuestion: string) => {
-    onQuerySelect(marketQuestion);
-  };
 
   const buttonBidAndSpread = (market: PolymarketMarket) => {
     return (
@@ -19,7 +16,7 @@ const PolymarketItem: React.FC<PolymarketItemProps> = ({ event, onQuerySelect })
           <Button
             variant="default"
             size="sm"
-            onClick={() => handleUseAsQuery(market.question)}
+            onClick={() => onQuerySelect(market)}
           >
             Use as Query
           </Button>

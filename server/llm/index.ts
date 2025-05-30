@@ -21,7 +21,7 @@ export async function createLLMProvider(provider: string, config = {}) {
     case 'openai-compatible':
       return new OpenAICompatibleProvider(config);
     default:
-      return new OpenAICompatibleProvider(config);
+      throw Error(`Unsupported LLM provider: ${provider}`);
   }
 }
 

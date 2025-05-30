@@ -29,7 +29,6 @@ export function Sidebar({ open }: SidebarProps) {
   const testMode = useAppSelector((state) => state.app.testMode)
   const theme = useAppSelector((state) => state.app.theme)
   const [tasksOpen, setTasksOpen] = useState(true)
-  const [telemetryOpen, setTelemetryOpen] = useState(false)
   const [counter, setCounter] = useState(2)
   const [newTaskName, setNewTaskName] = useState('New Task')
   const [isCreatingTask, setIsCreatingTask] = useState(false)
@@ -137,19 +136,6 @@ export function Sidebar({ open }: SidebarProps) {
                 </DropdownMenu>
               </div>
             ))}
-          </CollapsibleContent>
-        </Collapsible>
-
-        {/* Telemetry Section */}
-        <Collapsible open={telemetryOpen} onOpenChange={setTelemetryOpen}>
-          <CollapsibleTrigger className="flex items-center gap-2 hover:text-muted-foreground">
-            {telemetryOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            <span className="font-semibold">Telemetry</span>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="mt-2">
-            <div className="px-2 py-1.5 text-sm text-muted-foreground">
-              Coming soon...
-            </div>
           </CollapsibleContent>
         </Collapsible>
 

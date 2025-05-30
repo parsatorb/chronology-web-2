@@ -3,6 +3,7 @@
  */
 const express = require('express');
 const router = express.Router();
+const { fetchPolymarketPricesHistory } = require('../tools/polymarket/PriceHistories');
 
 /**
  * Initialize the forecast router with the given agent
@@ -208,6 +209,105 @@ function initForecastRouter(agent) {
       console.error('Error processing enhanced smart forecast:', error);
       res.status(500).json({
         error: 'Failed to process enhanced smart forecast',
+        details: error.message
+      });
+    }
+  });
+
+  /**
+   * New forecast endpoint which compares to Polymarket price history 
+   * POST /api/forecast/compare
+   */
+  router.post('/compare', async (req, res) => {
+    try {
+      const { question, tokenId, limit } = req.body; // tokenId is 'market' for polymarket
+
+      if (!tokenId || !question) {
+        return res.status(400).json({ error: 'tokenId and question are required' });
+      }
+
+      const priceHistoryResponse = await fetchPolymarketPricesHistory({ market: tokenId });
+      if (!priceHistoryResponse || !priceHistoryResponse.success || !priceHistoryResponse.data) {
+        console.error('Failed to fetch price history or received unsuccessful response:', priceHistoryResponse);
+        return res.status(500).json({ error: 'Failed to fetch price history or data is missing' });
+      }
+      let priceHistory = priceHistoryResponse.data;
+
+      if (limit && priceHistory.length > limit) {
+        priceHistory = priceHistory.slice(-1*limit); // Last limit entries
+      }
+
+      if (!priceHistory || priceHistory.length === 0) {
+        return res.json({
+          question,
+          tokenId,
+          message: 'No recent price history found',
+          forecasts: []
+        });
+      }
+      
+      const formatDate = (date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      };
+
+      const forecasts = [];
+
+      for (const point of priceHistory) {
+        const historicalPointDate = new Date(point.timestamp * 1000); // Date of the historical data point
+        
+        const forecastEndDate = formatDate(historicalPointDate); // endDate for news forecast is the historical point's date
+
+        const forecastStartDateObj = new Date(historicalPointDate);
+        forecastStartDateObj.setDate(historicalPointDate.getDate() - 30); // startDate is 30 days before historical point
+        const forecastStartDate = formatDate(forecastStartDateObj);
+        
+        if (!agent) {
+            console.error('Forecast agent is not available for compare. This should not happen if router is initialized correctly.');
+            forecasts.push({
+              historicalDataPoint: point,
+              error: 'Forecast agent not available for this point',
+            });
+            continue; 
+        }
+
+        try {
+            const result = await agent.process(question, {
+              useNews: true,
+              startDate: forecastStartDate,
+              endDate: forecastEndDate 
+            });
+            
+            forecasts.push({
+              historicalDataPoint: point, // TimeSeriesPoint,
+              forecast: result.forecast, // String,
+              search_results: {
+                results: result.articles || [] // Array of "content", "date", "id", "score" (float), "source", "source_domain", "text", "title", "url" 
+              },
+            });
+        } catch (forecastError) {
+            console.error(`Error processing forecast for historical point ${point.timestamp} (startDate: ${forecastStartDate}, endDate: ${forecastEndDate}):`, forecastError);
+            forecasts.push({
+              historicalDataPoint: point,
+              error: 'Failed to process forecast for this point',
+              details: forecastError.message,
+              forecastParams: { startDate: forecastStartDate, endDate: forecastEndDate }
+            });
+        }
+      }
+
+      res.json({
+        question,
+        tokenId,
+        forecasts
+      });
+
+    } catch (error) {
+      console.error('Error in /api/forecast/compare endpoint:', error);
+      res.status(500).json({
+        error: 'Failed to process forecast with polymarket context',
         details: error.message
       });
     }

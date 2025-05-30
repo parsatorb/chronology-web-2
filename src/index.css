@@ -65,3 +65,21 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer base {
+  /* jsondiffpatch “+” (added) and “–” (removed) spans */
+  .jsondiffpatch-added {
+    @apply bg-emerald-500/20;
+  }
+  .jsondiffpatch-deleted {
+    @apply bg-red-500/20;
+  }
+
+  /* dark mode tweaks */
+  .dark .jsondiffpatch-added {
+    @apply bg-emerald-400/30;
+  }
+  .dark.jsondiffpatch-deleted {
+    @apply bg-[#600303] !important;
+  }
+}
