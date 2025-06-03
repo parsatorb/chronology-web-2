@@ -11,9 +11,9 @@ export default class OpenAICompatibleProvider extends BaseLLMProvider {
     private apiKey: string | undefined;
     constructor(config: any = {}) {
         super(config);
-        this.baseUrl = process.env.OPENAI_COMPATIBLE_BASE_URL;
-        this.model = process.env.OPENAI_COMPATIBLE_MODEL || '';
-        this.apiKey = process.env.OPENAI_COMPATIBLE_API_KEY;
+        this.baseUrl = config.baseURL;
+        this.model = config.model;
+        this.apiKey = config.apiKey;
         this.client = new OpenAI({
             apiKey: this.apiKey, 
             baseURL: this.baseUrl
