@@ -1,8 +1,8 @@
+import {parseErrorMessage} from '@server/utils'
 import { BaseLLMProvider } from './base';
 import { OpenAI } from 'openai';
-
-import { parseErrorMessage } from '@server/utils';
 import { ChatCompletionMessageParam } from 'openai/resources';
+
 
 export default class OpenAICompatibleProvider extends BaseLLMProvider {
     client: OpenAI;

@@ -402,7 +402,7 @@ describe('PolymarketEventSearchTool', () => {
             const eventId = anyEvent.data[0].id;
             
             // Fetch specific event
-            const result = await tool.execute({ id: eventId });
+            const result = await tool.execute({ id: parseInt(eventId) });
             
             expect(result.success).toBe(true);
             expect(result.data.length).toBe(1);
@@ -415,7 +415,7 @@ describe('PolymarketEventSearchTool', () => {
         const someEvents = await tool.execute({ limit: 3 });
         
         if (someEvents.success && someEvents.data.length >= 2) {
-            const ids = someEvents.data.slice(0, 2).map(e => e.id);
+            const ids = someEvents.data.slice(0, 2).map(e => parseInt(e.id));
             
             const result = await tool.execute({ id: ids });
             

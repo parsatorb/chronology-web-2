@@ -1,29 +1,47 @@
 /**
  * Unit tests for the BaseAgent
  */
-const BaseAgent = require('../../../server/agent/base');
+import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { BaseAgent } from '@server/agent/base';
+import type { BaseLLMProvider } from '@server/llm/base';
+import type BaseTool from '@server/tools/base';
+
+interface MockTool extends BaseTool {
+  execute: jest.MockedFunction<() => Promise<{ result: string }>>;
+  getMetadata: jest.MockedFunction<() => {
+    name: string;
+    description: string;
+    parameters: Record<string, any>;
+  }>;
+}
 
 describe('BaseAgent', () => {
-  let baseAgent;
-  let mockLLMProvider;
-  let mockTools;
+  let baseAgent: BaseAgent;
+  let mockLLMProvider: jest.Mocked<BaseLLMProvider>;
+  let mockTools: Record<string, MockTool>;
 
   beforeEach(() => {
     // Create mock LLM provider
     mockLLMProvider = {
-      generateCompletion: jest.fn().mockResolvedValue('Test response')
-    };
+      generateCompletion: jest.fn().mockResolvedValue('Test response'),
+      generateChatCompletion: jest.fn(),
+      initialize: jest.fn()
+    } as unknown as jest.Mocked<BaseLLMProvider>;
 
     // Create mock tools
     mockTools = {
       test_tool: {
+        name: 'test_tool',
+        description: 'Test tool',
         execute: jest.fn().mockResolvedValue({ result: 'Test result' }),
         getMetadata: jest.fn().mockReturnValue({
           name: 'test_tool',
           description: 'Test tool',
           parameters: {}
-        })
-      }
+        }),
+        initialize: jest.fn(),
+        getParameterSchema: jest.fn()
+      } as unknown as MockTool
     };
 
     // Create a new instance of BaseAgent before each test
@@ -139,7 +157,7 @@ describe('BaseAgent', () => {
     });
 
     it('should throw an error if the tool does not exist', async () => {
-      await expect(baseAgent.executeTool('non_existent_tool')).rejects.toThrow('Tool not found: non_existent_tool');
+      await expect(baseAgent.executeTool('non_existent_tool', {})).rejects.toThrow('Tool not found: non_existent_tool');
     });
   });
 

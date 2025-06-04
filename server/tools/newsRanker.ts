@@ -2,10 +2,10 @@
  * News Ranker Tool
  * Ranks news articles based on their title and content relevance to a given search query using an LLM
  */
-import BaseTool from './base.js';
+import BaseTool from './base';
 import { createLLMProvider } from '../llm/index';
 import NewsSearchTool from './news';
-import { BaseLLMProvider } from '@server/llm/base.js';
+import { BaseLLMProvider } from '@server/llm/base';
 import { Article } from '@server/shared/types/Article.types';
 
 
