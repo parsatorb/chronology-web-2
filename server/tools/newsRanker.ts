@@ -2,17 +2,58 @@
  * News Ranker Tool
  * Ranks news articles based on their title and content relevance to a given search query using an LLM
  */
-const BaseTool = require('./base');
-const { createLLMProvider } = require('../llm');
-const NewsSearchTool = require('./news');
+import BaseTool from './base.js';
+import { createLLMProvider } from '../llm/index';
+import NewsSearchTool from './news';
+import { BaseLLMProvider } from '@server/llm/base.js';
+import { Article } from '@server/shared/types/Article.types';
 
-class NewsRankerTool extends BaseTool {
-  constructor(config = {}) {
+
+interface SearchResults {
+  articles?: Article[];
+  results?: Article[];
+}
+
+interface NewsRankerConfig {
+  llmType?: string;
+  llmConfig?: Record<string, any>;
+  remove_duplicates?: boolean;
+  [key: string]: any;
+}
+
+interface ExecuteParams {
+  query: string;
+  start_date: string;
+  end_date: string;
+  top_k?: number;
+  remove_duplicates?: boolean;
+}
+
+interface ParameterSchema {
+  [key: string]: {
+    type: 'string' | 'number' | 'boolean';
+    description: string;
+    required: boolean;
+    default?: any;
+  };
+}
+
+interface ExecuteResult {
+  query: string;
+  articles: Article[];
+}
+
+export class NewsRankerTool extends BaseTool {
+  public readonly name: string = 'news_ranker';
+  public readonly description: string = 'Rank news articles based on their relevance to a given search query';
+  private llmProvider: BaseLLMProvider | null = null;
+  private newsSearchTool: NewsSearchTool | null = null;
+  private readonly llmType: string;
+  private readonly llmConfig: Record<string, any>;
+  private readonly removeDuplicates: boolean;
+
+  constructor(config: NewsRankerConfig = {}) {
     super(config);
-    this.name = 'news_ranker';
-    this.description = 'Rank news articles based on their relevance to a given search query';
-    this.llmProvider = null;
-    this.newsSearchTool = null;
     this.llmType = config.llmType || 'anthropic';
     this.llmConfig = config.llmConfig || {};
     this.removeDuplicates = config.remove_duplicates !== undefined ? config.remove_duplicates : true;
@@ -20,30 +61,30 @@ class NewsRankerTool extends BaseTool {
 
   /**
    * Initialize the tool with the given configuration
-   * @returns {Promise<NewsRankerTool>} - The initialized tool
+   * @returns The initialized tool
    */
-  async initialize() {
+  public async initialize(): Promise<void> {
     // Initialize the LLM provider
     try {
       this.llmProvider = await createLLMProvider(this.llmType, this.llmConfig);
     } catch (error) {
-      console.warn(`Failed to initialize LLM provider: ${error.message}`);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.warn(`Failed to initialize LLM provider: ${errorMessage}`);
       console.warn('News ranker will use simple keyword matching instead of LLM for relevance scoring');
       this.llmProvider = null;
     }
 
     // Initialize the news search tool
-    this.newsSearchTool = new NewsSearchTool(this.config);
+    this.newsSearchTool = new NewsSearchTool(this.config.apiUrl);
     await this.newsSearchTool.initialize();
 
-    return this;
   }
 
   /**
    * Get the parameter schema for the tool
-   * @returns {Object} - The parameter schema
+   * @returns The parameter schema
    */
-  getParameterSchema() {
+  public getParameterSchema(): ParameterSchema {
     return {
       query: {
         type: 'string',
@@ -77,11 +118,11 @@ class NewsRankerTool extends BaseTool {
 
   /**
    * Rate the relevance of an article to a query using an LLM or keyword matching
-   * @param {Object} article - The article to evaluate
-   * @param {string} query - The search query to evaluate relevance against
-   * @returns {Promise<number>} - The relevance score (0-10)
+   * @param article - The article to evaluate
+   * @param query - The search query to evaluate relevance against
+   * @returns The relevance score (0-10)
    */
-  async rateArticleRelevance(article, query) {
+  private async rateArticleRelevance(article: Article, query: string): Promise<number> {
     // If LLM provider is not available, use keyword matching
     if (!this.llmProvider) {
       return this.rateArticleRelevanceByKeywords(article, query);
@@ -150,14 +191,14 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
 
   /**
    * Rate the relevance of an article to a query using keyword matching
-   * @param {Object} article - The article to evaluate
-   * @param {string} query - The search query used to find the article
-   * @returns {number} - The relevance score (0-10)
+   * @param article - The article to evaluate
+   * @param query - The search query used to find the article
+   * @returns The relevance score (0-10)
    */
-  rateArticleRelevanceByKeywords(article, query) {
+  private rateArticleRelevanceByKeywords(article: Article, query: string): number {
     // Simple keyword matching algorithm
     const title = article.title.toLowerCase();
-    const content = (article.content || article.description || article.summary || '').toLowerCase();
+    const content = (article.content || article.description || article.summary as string || '').toLowerCase();
 
     // Process query words
     const queryWords = query ? query.toLowerCase()
@@ -195,14 +236,10 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
 
   /**
    * Execute the news ranker with the given parameters
-   * @param {Object} params - Parameters for the news ranker
-   * @param {string} params.query - The search query for finding news articles
-   * @param {string} params.start_date - The start date for the search (YYYY-MM-DD)
-   * @param {string} params.end_date - The end date for the search (YYYY-MM-DD)
-   * @param {number} params.top_k - The number of results to return
-   * @returns {Promise<Object>} - The ranked news articles
+   * @param params - Parameters for the news ranker
+   * @returns The ranked news articles
    */
-  async execute(params = {}) {
+  public async execute(params: ExecuteParams): Promise<ExecuteResult> {
     const { query, start_date, end_date, top_k = 10 } = params;
 
     if (!query) {
@@ -217,19 +254,21 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
       throw new Error('End date is required');
     }
 
+    if (!this.newsSearchTool) {
+      throw new Error('News search tool not initialized');
+    }
+
     console.log('Executing news ranker with parameters:', params);
 
     try {
       // First, search for news articles
       // Try different query formats to maximize chances of finding articles
-      let searchResults = await this.newsSearchTool.execute({
+      const searchResults: SearchResults = await this.newsSearchTool.execute({
         query,
         start_date,
         end_date,
         top_k: top_k * 2 // Get more articles than needed to ensure we have enough after ranking
       });
-
-      // console.log('Search results:', JSON.stringify(searchResults, null, 2));
 
       // Extract articles from the search results
       // Handle both formats: { articles: [...] } and { results: [...] }
@@ -238,7 +277,10 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
       // If no articles found, try with a more general query
       if (articles.length === 0) {
         console.log('No articles found with specific query.');
-        return { articles: [] };
+        return { 
+          query,
+          articles: [] 
+        };
       }
 
       console.log(`Found ${articles.length} articles, ranking them by title and content relevance now...`);
@@ -256,14 +298,13 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
 
       // Sort articles by relevance score (highest first) and filter out articles with 0.0 relevance score
       const rankedArticles = ratedArticles
-        .filter(article => article.relevance_score > 0)
-        .sort((a, b) => b.relevance_score - a.relevance_score);
-      // const rankedArticles = ratedArticles
+        .filter(article => article.relevance_score! > 0)
+        .sort((a, b) => b.relevance_score! - a.relevance_score!);
 
       console.log(`Filtered out ${ratedArticles.length - rankedArticles.length} articles with 0.0 relevance score`);
 
       // Remove duplicate articles based on title if configured to do so
-      let dedupedArticles;
+      let dedupedArticles: Article[];
       // Check if remove_duplicates is explicitly set in params, otherwise use the default
       const shouldRemoveDuplicates = params.remove_duplicates !== undefined ?
         params.remove_duplicates : this.removeDuplicates;
@@ -283,19 +324,20 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
         articles: finalArticles
       };
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
       console.error('Error in news ranker execution:', error);
-      throw new Error(`News ranker error: ${error.message}`);
+      throw new Error(`News ranker error: ${errorMessage}`);
     }
   }
 
   /**
    * Remove duplicate articles based on their titles
-   * @param {Array} articles - The array of articles to deduplicate
-   * @returns {Array} - The array of articles with duplicates removed
+   * @param articles - The array of articles to deduplicate
+   * @returns The array of articles with duplicates removed
    */
-  removeDuplicateArticles(articles) {
-    const uniqueArticles = [];
-    const titleMap = new Map();
+  private removeDuplicateArticles(articles: Article[]): Article[] {
+    const uniqueArticles: Article[] = [];
+    const titleMap = new Map<string, boolean>();
 
     for (const article of articles) {
       // Normalize the title by converting to lowercase and removing extra whitespace
@@ -315,4 +357,4 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
   }
 }
 
-module.exports = NewsRankerTool;
+export default NewsRankerTool;

@@ -9,23 +9,15 @@ export interface ServerConfig {
   };
 }
 
-export interface OpenAIConfig {
+export interface BaseLLMConfig {
   apiKey?: string;
   model: string;
   temperature: number;
 }
-
-export interface AnthropicConfig {
-  apiKey?: string;
-  model: string;
-  temperature: number;
-}
-
-export interface OpenAICompatibleConfig {
-  apiKey?: string;
+export interface OpenAIConfig extends BaseLLMConfig {}
+export interface AnthropicConfig extends BaseLLMConfig {}
+export interface OpenAICompatibleConfig extends BaseLLMConfig {
   baseURL?: string;
-  model: string;
-  temperature: number;
 }
 
 export interface LLMConfig {
@@ -49,8 +41,8 @@ export interface NewsRankerConfig {
 export interface ToolsConfig {
   news_search: NewsSearchConfig;
   news_ranker: NewsRankerConfig;
-  wikipedia: Record<string, unknown>;
-  calculator: Record<string, unknown>;
+  wikipedia: Record<string, any>;
+  calculator: Record<string, any>;
 }
 
 export interface AgentCommonConfig {
@@ -68,6 +60,7 @@ export interface AppConfig {
   llm: LLMConfig;
   tools: ToolsConfig;
   agent: AgentConfig;
+  [key: string]: unknown;
 }
 
 const config: AppConfig = {

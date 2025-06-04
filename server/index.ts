@@ -1,115 +1,92 @@
 /**
- * Main server entry point
+ * Main server entry (Express + tRPC + WebSockets)
  */
 import path from 'node:path';
-import express, { Request, Response } from 'express';
+import http from 'node:http';
+import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
-
-// Load env vars
+import ws from 'ws';
 dotenv.config();
 
-// Resolve __dirname for ESM
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import * as trpcExpress from '@trpc/server/adapters/express';
+import { applyWSSHandler } from '@trpc/server/adapters/ws';
 
-// Display environment variables for debugging
-console.log('Environment variables:');
-console.log('OPENAI_API_KEY:', process.env.OPENAI_API_KEY ? '✓ Set' : '✗ Not set');
-console.log('ANTHROPIC_API_KEY:', process.env.ANTHROPIC_API_KEY ? '✓ Set' : '✗ Not set');
-console.log('PORT:', process.env.PORT);
-
-// Import configuration
-import config from './config/default.js';
-
-// Import LLM provider and tools
 import { createLLMProvider } from './llm';
 import { createTools } from './tools';
-
-const llmConfig = config.llm[config.llm.defaultProvider as 'anthropic' | 'openai' | 'openai-compatible']
-// Initialize LLM provider
-console.log(`Initializing LLM provider: ${config.llm.defaultProvider}`);
-const llmProvider = await createLLMProvider(
-  config.llm.defaultProvider,
-  llmConfig
-);
-
-const unifiedToolsConfig = { ...config.tools};
-if (unifiedToolsConfig.news_ranker) {
-  unifiedToolsConfig.news_ranker = {
-    ...unifiedToolsConfig.news_ranker,
-    llmType: config.llm.defaultProvider,
-    llmConfig: llmConfig
-  };
-}
-
-// Initialize tools
-console.log('Initializing tools...');
-const tools = await createTools(unifiedToolsConfig);
-console.log(`Initialized tools: ${Object.keys(tools).join(', ')}`);
-
-// Import and initialize agents
+import config from './config/default';
 import { createAgent } from './agent';
 
-console.log('Initializing agents...');
+import { appRouter } from './api';
+import { Context } from './trpc/core';
+
+
+/* ───────────────── init agents & tools ───── */
+const llmConfig    = config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, "defaultProvider">];
+const llmProvider  = await createLLMProvider(config.llm.defaultProvider, llmConfig);
+
+const unifiedTools = { ...config.tools };
+if (unifiedTools.news_ranker) {
+  unifiedTools.news_ranker = { ...unifiedTools.news_ranker, llmType: config.llm.defaultProvider, llmConfig };
+}
+const tools = await createTools(unifiedTools);
+
 const agents = {
-  forecast: await createAgent('forecast', { ...config.agent.common }, llmProvider, tools),
-  smart_forecast: await createAgent('smart_forecast', { ...config.agent.common }, llmProvider, tools),
-  enhanced_smart_forecast: await createAgent('enhanced_smart_forecast', {
-    ...config.agent.common,
-    maxRounds: 10,
-    temperature: 0.3,
-    max_tokens: 500
-  }, llmProvider, tools)
+  forecast: await createAgent('forecast', config, llmProvider, tools),
+  smart_forecast: await createAgent('smart_forecast', config, llmProvider, tools),
+  enhanced_smart_forecast: await createAgent(
+    'enhanced_smart_forecast',
+    config,
+    // { ...config.agent.common, config.agent.common.maxRounds: 10, temperature: 0.3, max_tokens: 500 },
+    llmProvider,
+    tools,
+  ),
 };
-console.log(`Initialized agents: ${Object.keys(agents).join(', ')}`);
 
-// Import API router
-import initApiRouter from './api';
-const appRouter = initApiRouter(agents);
-
-/**
- * Initialize the server
- */
-export async function initServer() {
-  const app = express();
-
-  app.use(cors());
-  app.use(express.json());
-  app.use('/api', appRouter);
-
-  // Serve static frontend files in production
-  if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.join(__dirname, '../dist')));
-    app.get('*', (req: Request, res: Response) => {
-      res.sendFile(path.join(__dirname, '../dist', 'index.html'));
-    });
-  }
-
-  return app;
+/* ───────────────── context factory ───────── */
+function createContext(): Context {
+  return { agents };
 }
 
-/**
- * Start the server
- */
-export async function startServer() {
-  try {
-    const app = await initServer();
-    const port = config.server.port;
-    app.listen(port, () => {
-      console.log(`Server is running on http://localhost:${port}`);
-    });
-  } catch (error) {
-    console.error('Error starting server:', error);
-    process.exit(1);
-  }
+/* ───────────────── Express HTTP server ───── */
+const app    = express();
+const server = http.createServer(app);
+
+app.use(cors());
+app.use(
+  '/trpc',
+  trpcExpress.createExpressMiddleware({
+    router: appRouter,
+    createContext,
+  }),
+);
+
+/* ───────────────── optional static front ─── */
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(path.join(path.dirname(new URL(import.meta.url).pathname), '../dist')));
+  app.get('*', (_, res) => res.sendFile(path.join(path.dirname(new URL(import.meta.url).pathname), '../dist/index.html')));
 }
 
-// Start server if run directly
-if (import.meta.url === `file://${process.argv[1]}`) {
-  startServer();
-}
+/* ───────────────── WebSocket upgrade ─────── */
+const wss = new ws.Server({ server });
+applyWSSHandler({
+  wss,
+  router: appRouter,
+  createContext,
+});
 
-export type AppRouter = typeof appRouter;
+/* graceful shutdown */
+process.on('SIGTERM', () => {
+  console.log('SIGTERM – closing WebSocket connections');
+  wss.clients.forEach((client) => client.close());
+  server.close();
+});
+
+/* ───────────────── start ─────────────────── */
+const PORT = config.server.port ?? 3000;
+server.listen(PORT, () => {
+  console.log(`✅ HTTP  ready on  http://localhost:${PORT}`);
+  console.log(`✅ WS    ready on  ws://localhost:${PORT}`);
+});
+
+export type { AppRouter } from './api';

@@ -4,5 +4,6 @@
     "outDir": "../dist/server",
     "rootDir": "."
   },
+  "type": "module",
   "include": ["**/*.ts", "agent/index.js"]
 }

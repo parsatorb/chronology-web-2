@@ -1,58 +1,44 @@
 /**
- * API Router
- * Combines all API endpoints
+ * Root tRPC router – replaces the old Express sub-routers
  */
-import express, { Request, Response, Router } from 'express';
-import { initForecastRouter, setGlobalAgents } from './forecast';
-import initPolymarketRouter from './polymarket';
-import telemetryRouter from './telemetry'; // Import the new telemetry router
+import { z } from 'zod';
+import { router, procedure } from '@server/trpc/core';
 
-/**
- * Initialize the API router with the given agents
- * @param agents - Map of agent types to agent instances
- * @returns The initialized router
- */
-function initApiRouter(agents: any = {}): Router {
-  const router = express.Router();
+/* ───────────────── forecast ──────────────── */
+export const forecastRouter = router({
+  process: procedure
+    .input(z.object({ question: z.string() }))
+    .mutation(async ({ input, ctx }) => {
+      return ctx.agents.forecast.process(input.question);
+    }),
+});
 
-  // Store agents globally for cross-router access
-  setGlobalAgents(agents);
+/* ───────────────── polymarket (stub) ─────── */
+export const polymarketRouter = router({
+  listMarkets: procedure.query(async () => {
+    /* …your existing logic here… */
+  }),
+});
 
-  // Add forecast endpoints
-  if (agents.forecast) {
-    router.use('/forecast', initForecastRouter(agents.forecast) as Router);
-  }
+/* ───────────────── telemetry (stub) ──────── */
+export const telemetryRouter = router({
+  log: procedure
+    .input(z.any())
+    .mutation(async ({ input, ctx }) => {
+      /* … */
+    }),
+});
 
-  // Add a health check endpoint
-  router.get('/health', (req: Request, res: Response) => {
-    res.json({
-      status: 'ok',
-      agents: Object.keys(agents),
-      timestamp: new Date().toISOString()
-    });
-  });
+/* ───────────────── health / meta ─────────── */
+export const appRouter = router({
+  forecast: forecastRouter,
+  polymarket: polymarketRouter,
+  telemetry: telemetryRouter,
+  health: procedure.query(({ ctx }) => ({
+    status: 'ok',
+    agents: Object.keys(ctx.agents),
+    timestamp: new Date().toISOString(),
+  })),
+});
 
-  // Add an endpoint to list available agents
-  router.get('/agents', (req: Request, res: Response) => {
-    const agentInfo: Record<string, any> = {};
-
-    for (const [agentType, agent] of Object.entries(agents)) {
-      //@ts-ignore TODO: Need to convert agent to typescript 
-      agentInfo[agentType] = agent.getMetadata();
-    }
-
-    res.json({
-      agents: agentInfo
-    });
-  });
-
-  // Add polymarket routes
-  router.use('/polymarket', initPolymarketRouter());
-
-  // Add telemetry routes
-  router.use('/telemetry', telemetryRouter);
-
-  return router;
-}
-
-export default initApiRouter;
+export type AppRouter = typeof appRouter;

@@ -1,48 +1,62 @@
-/**
- * Smart Forecast Agent
- * Advanced agent for making forecasts based on user queries with improved search capabilities
- */
-const ForecastAgent = require('./forecast');
+// SmartForecastAgent.ts
+import { AppConfig } from '@server/config/default';
+import { ForecastAgent } from './forecast';
+import { Article } from '@server/shared/types/Article.types';
+import { BaseLLMProvider } from '@server/llm/base';
+import BaseTool from '@server/tools/base';
 
-class SmartForecastAgent extends ForecastAgent {
-  constructor(config = {}, llmProvider = null, tools = {}) {
-    super(config, llmProvider, tools);
-    this.name = 'smart_forecast';
-    this.description = 'Advanced agent for making forecasts with LLM-generated search queries and ranked results';
-    this.queryLLMProvider = null;
-    this.config = config; // Store the full config for later use
+interface GenerateSearchQueryOptions {
+  today?: string;
+  [key: string]: any;
+}
+interface SearchQueryResult {
+  query: string;
+  startDate: string;
+  endDate: string;
+}
+
+interface ProcessOptions extends GenerateSearchQueryOptions {
+  topK?: number;
+  removeDuplicates?: boolean;
+}
+
+export class SmartForecastAgent extends ForecastAgent {
+  override name = 'smart_forecast';
+  override description =
+    'Advanced agent for making forecasts with LLM-generated search queries and ranked results';
+
+  queryLLMProvider: any = null;
+
+  constructor(
+    config: AppConfig,
+    tools: Record<string, BaseTool>,
+    llmProvider: BaseLLMProvider,
+  ) {
+    super(config, tools, llmProvider);
+    this.config = config;
   }
 
-  /**
-   * Initialize the agent with the given configuration
-   * @returns {Promise<SmartForecastAgent>} - The initialized agent
-   */
-  async initialize() {
-    // Initialize the query LLM provider (can be the same as the main LLM provider)
+  /** Initialize the agent, including the query LLM provider */
+  override async initialize(): Promise<this> {
     if (!this.queryLLMProvider && this.llmProvider) {
       this.queryLLMProvider = this.llmProvider;
     }
-
     return this;
   }
 
-  /**
-   * Generate a search query based on the forecasting question using an LLM
-   * @param {string} question - The forecasting question
-   * @param {Object} options - Additional options including custom today date
-   * @returns {Promise<string>} - The generated search query
-   */
-  async generateSearchQuery(question, options = {}) {
+  /** Generate a search query using the LLM, handling dates and options */
+  async generateSearchQuery(
+    question: string,
+    options: GenerateSearchQueryOptions = {}
+  ): Promise<SearchQueryResult> {
     console.log(`Generating search query for question: ${question}`);
 
-    // Allow overriding "today" for testing or simulating different dates
-    let currentDate;
+    let currentDate: Date;
     if (options.today) {
       currentDate = new Date(options.today);
     } else {
       currentDate = new Date();
     }
-
     const formattedCurrentDate = this.formatDateYYYYMMDD(currentDate);
 
     const systemPrompt = `You are an expert at generating effective search queries for news articles. 
@@ -81,15 +95,14 @@ Your output should look like this:
 
 Question: ${question}
 
-Output: `
+Output: `;
 
     try {
       const output = await this.llmProvider.generateCompletion(systemPrompt, userPrompt, {
-        temperature: 0.3, // Low temperature for more focused queries
-        max_tokens: 50    // Keep queries concise
+        temperature: 0.3,
+        max_tokens: 50
       });
 
-      // Clean up the query (remove quotes, trim whitespace)
       const { query, start_date, end_date } = JSON.parse(output);
       const startDate = start_date;
       const endDate = end_date;
@@ -101,53 +114,29 @@ Output: `
       return { query: cleanedQuery, startDate, endDate };
     } catch (error) {
       console.error('Error generating search query:', error);
-      // Fall back to using the original question as the query
       console.log('Falling back to original question as query');
-      const { startDate, endDate } = this.getDefaultDateRange();
+      const { startDate, endDate } = this.getDefaultDateRange(options);
       return { query: question, startDate, endDate };
     }
   }
 
-  /**
-   * Format a date as YYYY-MM-DD, ensuring months and days are two digits
-   * @param {Date} date - The date to format
-   * @returns {string} - The formatted date string
-   */
-  formatDateYYYYMMDD(date) {
+  /** Format a Date as YYYY-MM-DD */
+  formatDateYYYYMMDD(date: Date): string {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   }
 
-
-  createLocalDate(dateString) {
-    // 1. Split the string into parts
-    const parts = dateString.split('-');
-
-    // 2. Extract year, month, and day as numbers
-    //    Ensure they are parsed as base-10 integers.
-    const year = parseInt(parts[0], 10);
-    const month = parseInt(parts[1], 10);
-    const day = parseInt(parts[2], 10);
-
-    // 3. Create the Date object.
-    //    IMPORTANT: The month parameter is 0-indexed (0=Jan, 1=Feb, ...),
-    //    so we need to subtract 1 from the parsed month.
-    //    This constructor (year, month, day) ALWAYS uses local time.
-    const localDate = new Date(year, month - 1, day);
-
-    return localDate;
+  /** Create a Date from a YYYY-MM-DD string (local time) */
+  createLocalDate(dateString: string): Date {
+    const [year, month, day] = dateString.split('-').map((p) => parseInt(p, 10));
+    return new Date(year, month - 1, day);
   }
 
-  /**
-   * Calculate default date range for news queries based on the current date
-   * @param {Object} options - Options containing today parameter
-   * @returns {Object} - Object with startDate and endDate
-   */
-  getDefaultDateRange(options = {}) {
-    // Allow overriding "today" for testing or simulating different dates
-    let currentDate;
+  /** Get default date range for news search, based on today or an override */
+  getDefaultDateRange(options: { today?: string } = {}): { startDate: string; endDate: string } {
+    let currentDate: Date;
     if (options.today) {
       console.log(`Using custom "today" date: ${options.today}`);
       currentDate = this.createLocalDate(options.today);
@@ -168,15 +157,14 @@ Output: `
   }
 
   /**
-   * Format the prompt for the LLM with current date information
-   * @param {string} question - The forecasting question
-   * @param {Array} articles - Optional array of news articles for context
-   * @param {Object} options - Additional options for formatting
-   * @returns {Object} - The formatted system and user prompts
+   * Format the LLM prompt with current date information
    */
-  formatPrompt(question, articles = null, options = {}) {
-    // Allow overriding "today" for testing or simulating different dates
-    let currentDate;
+  override formatPrompt(
+    question: string,
+    articles: Article[] | null = null,
+    options: { today?: string } = {}
+  ): { systemPrompt: string; userPrompt: string } {
+    let currentDate: Date;
     if (options.today) {
       currentDate = new Date(options.today);
     } else {
@@ -184,22 +172,20 @@ Output: `
     }
 
     const formattedCurrentDate = this.formatDateYYYYMMDD(currentDate);
-    // Format time with leading zeros for hours, minutes, and seconds
     const hours = String(currentDate.getHours()).padStart(2, '0');
     const minutes = String(currentDate.getMinutes()).padStart(2, '0');
     const seconds = String(currentDate.getSeconds()).padStart(2, '0');
     const formattedCurrentDateTime = `${formattedCurrentDate} ${hours}:${minutes}:${seconds}`;
 
-    let systemPrompt = `You're an expert in forecasting events. You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When answering questions, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: {"Yes": X, "No": Y} (X+Y=100).
+    const systemPrompt = `You're an expert in forecasting events. You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When answering questions, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: {"Yes": X, "No": Y} (X+Y=100).
 
 TODAY'S DATE AND TIME IS: ${formattedCurrentDateTime}
 
 IMPORTANT: Always consider the current date when making forecasts. For questions about future events, assess how much time remains until the event date. For questions about past events, consider how much time has passed since the event.`;
 
-    let userPrompt = '';
-
+    let userPrompt: string;
     if (articles && articles.length > 0) {
-      const articlesText = this.formatArticlesWithShortIds(articles || []);
+      const articlesText = this.formatArticlesWithShortIds(articles);
       userPrompt = `You should output the probability of "Yes" and "No" as percentages summing to 100%. Below are the top ${articles.length} relevant news article fragments retrieved for the question, which may or may not assist you in making a forecast.
 ${articlesText}
 
@@ -214,33 +200,27 @@ Provide your answer in the following format:
 {"Yes": X, "No": Y}`;
     }
 
-    return {
-      systemPrompt,
-      userPrompt
-    };
+    return { systemPrompt, userPrompt };
   }
 
   /**
    * Process a forecasting question with enhanced search capabilities
-   * @param {string} question - The forecasting question
-   * @param {Object} options - Additional options for processing
-   * @param {string} options.today - Override for current date (YYYY-MM-DD) for testing or simulating different dates
-   * @param {number} options.topK - Number of articles to retrieve (default: 10 for ranker, 20 for regular search)
-   * @param {boolean} options.removeDuplicates - Whether to remove duplicate articles (default: true)
-   * @returns {Promise<Object>} - The forecast result
    */
-  async process(question, options = {}) {
+  override async process(
+    question: string,
+    options: ProcessOptions = {}
+  ): Promise<{ forecast: string; articles: Article[] | null; question: string; query: string }> {
     console.log(`Processing smart forecast question: ${question}`);
     this.articleDatabase.clear();
     this.nextArticleId = 1;
     this.expandedArticleIds.clear();
 
-    let articles = null;
-    let query = question;
+    let articles: Article[] | null = null;
+    let query: string = question;
     try {
       // Generate a better search query using LLM with the same options (including custom today date)
       let searchResult = await this.generateSearchQuery(question, options);
-      query = searchResult.query; // Update the outer query variable with the generated query
+      query = searchResult.query;
       let { startDate, endDate } = searchResult;
       console.log(`Using generated search query: ${query} ${startDate} ${endDate}`);
 
@@ -254,12 +234,10 @@ Provide your answer in the following format:
           top_k: options.topK || 20,
           remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : true
         });
-
         articles = rankerResult.articles || [];
-        console.log(`Found ${articles.length} ranked news articles`);
-      }
-      // Fall back to regular news search if ranker not available
-      else if (this.tools.news_search) {
+        console.log(`Found ${articles?.length} ranked news articles`);
+      } else if (this.tools.news_search) {
+        // Fallback: regular news search
         console.log('News ranker not available, falling back to regular search...');
         const newsResult = await this.executeTool('news_search', {
           query: query,
@@ -267,15 +245,13 @@ Provide your answer in the following format:
           end_date: endDate,
           top_k: options.topK || 40
         });
-
         articles = newsResult.articles || newsResult.results || [];
-        console.log(`Found ${articles.length} news articles`);
+        console.log(`Found ${articles?.length} news articles`);
       }
     } catch (error) {
       console.error('Error in smart search process:', error);
     }
 
-    // Format the prompt with the same options (including custom today date)
     const { systemPrompt, userPrompt } = this.formatPrompt(question, articles, options);
 
     // Generate the forecast
@@ -288,20 +264,15 @@ Provide your answer in the following format:
       question,
       query,
       forecast,
-      articles: articles ? articles.map(a => ({
-        title: a.title,
-        date: a.date,
-        relevance_score: a.relevance_score
-      })) : null
+      articles: articles
+        ? articles.map((a) => ({
+            title: a.title,
+            date: a.date,
+            relevance_score: a.relevance_score
+          }))
+        : null
     });
 
-    return {
-      forecast,
-      articles,
-      question,
-      query
-    };
+    return { forecast, articles, question, query };
   }
 }
-
-module.exports = SmartForecastAgent;

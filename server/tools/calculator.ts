@@ -2,10 +2,13 @@
  * Calculator Tool
  * Performs basic arithmetic calculations
  */
-const BaseTool = require('./base');
+import BaseTool from './base';
+import { ToolsConfig } from '../config/default';
 
-class CalculatorTool extends BaseTool {
-  constructor(config = {}) {
+type CalculatorToolConfig = ToolsConfig['calculator'];
+
+export default class CalculatorTool extends BaseTool {
+  constructor(config: CalculatorToolConfig = {}) {
     super(config);
     this.name = 'calculator';
     this.description = 'Perform basic arithmetic calculations';
@@ -13,25 +16,25 @@ class CalculatorTool extends BaseTool {
 
   /**
    * Get the parameter schema for the tool
-   * @returns {Object} - The parameter schema
+   * @returns The parameter schema
    */
-  getParameterSchema() {
+  getParameterSchema(): Record<string, any> {
     return {
       expression: {
         type: 'string',
         description: 'The arithmetic expression to evaluate (e.g., "2 + 2", "5 * 10", etc.)',
-        required: true
-      }
+        required: true,
+      },
     };
   }
 
   /**
    * Execute the calculator with the given parameters
-   * @param {Object} params - Parameters for the calculator
-   * @param {string} params.expression - The arithmetic expression to evaluate
-   * @returns {Promise<Object>} - The calculation result
+   * @param params - Parameters for the calculator
+   * @param params.expression - The arithmetic expression to evaluate
+   * @returns The calculation result
    */
-  async execute(params = {}) {
+  async execute(params: { expression: string }): Promise<{ expression: string; result: number }> {
     const { expression } = params;
 
     if (!expression) {
@@ -51,24 +54,25 @@ class CalculatorTool extends BaseTool {
 
       return {
         expression,
-        result
+        result,
       };
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error evaluating expression:', error);
-      throw new Error(`Calculator error: ${error.message}`);
+      if (error instanceof Error) {
+        throw new Error(`Calculator error: ${error.message}`);
+      }
+      throw new Error('An unknown calculator error occurred');
     }
   }
 
   /**
    * Sanitize the expression to prevent code injection
-   * @param {string} expression - The expression to sanitize
-   * @returns {string} - The sanitized expression
+   * @param expression - The expression to sanitize
+   * @returns The sanitized expression
    */
-  sanitizeExpression(expression) {
+  sanitizeExpression(expression: string): string {
     // Remove anything that's not a number, operator, or whitespace
     // This is a simple sanitization and might need to be improved
     return expression.replace(/[^0-9+\-*/(). ]/g, '');
   }
 }
-
-module.exports = CalculatorTool;

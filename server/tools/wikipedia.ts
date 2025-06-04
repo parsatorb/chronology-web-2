@@ -2,11 +2,16 @@
  * Wikipedia Search Tool
  * Searches Wikipedia for information on a given topic
  */
-const axios = require('axios');
-const BaseTool = require('./base');
+import axios from 'axios';
+import BaseTool from './base';
+import { ToolsConfig } from '../config/default';
 
-class WikipediaTool extends BaseTool {
-  constructor(config = {}) {
+type WikipediaToolConfig = ToolsConfig['wikipedia'];
+
+export default class WikipediaTool extends BaseTool {
+  protected baseUrl: string;
+
+  constructor(config: WikipediaToolConfig = {} as WikipediaToolConfig) {
     super(config);
     this.name = 'wikipedia';
     this.description = 'Search Wikipedia for information on a given topic';
@@ -15,32 +20,32 @@ class WikipediaTool extends BaseTool {
 
   /**
    * Get the parameter schema for the tool
-   * @returns {Object} - The parameter schema
+   * @returns The parameter schema
    */
-  getParameterSchema() {
+  getParameterSchema(): Record<string, any> {
     return {
       query: {
         type: 'string',
         description: 'The search query',
-        required: true
+        required: true,
       },
       limit: {
         type: 'number',
         description: 'The maximum number of results to return',
         required: false,
-        default: 1
-      }
+        default: 1,
+      },
     };
   }
 
   /**
    * Execute the Wikipedia search with the given parameters
-   * @param {Object} params - Parameters for the Wikipedia search
-   * @param {string} params.query - The search query
-   * @param {number} params.limit - The maximum number of results to return
-   * @returns {Promise<Object>} - The search results
+   * @param params - Parameters for the Wikipedia search
+   * @param params.query - The search query
+   * @param params.limit - The maximum number of results to return
+   * @returns The search results
    */
-  async execute(params = {}) {
+  async execute(params: { query: string; limit?: number }): Promise<any> {
     const { query, limit = 1 } = params;
 
     if (!query) {
@@ -56,7 +61,7 @@ class WikipediaTool extends BaseTool {
         list: 'search',
         srsearch: query,
         format: 'json',
-        srlimit: limit
+        srlimit: limit,
       };
 
       const searchResponse = await axios.get(this.baseUrl, { params: searchParams });
@@ -65,47 +70,46 @@ class WikipediaTool extends BaseTool {
       if (searchResults.length === 0) {
         return {
           query,
-          results: []
+          results: [],
         };
       }
 
       // Then, get the content for each page
-      const pageIds = searchResults.map(result => result.pageid).join('|');
+      const pageIds = searchResults.map((result: { pageid: number }) => result.pageid).join('|');
       const contentParams = {
         action: 'query',
         prop: 'extracts|info',
         explaintext: true,
         inprop: 'url',
         pageids: pageIds,
-        format: 'json'
+        format: 'json',
       };
 
       const contentResponse = await axios.get(this.baseUrl, { params: contentParams });
       const pages = contentResponse.data.query.pages;
 
       // Format the results
-      const results = Object.values(pages).map(page => ({
+      const results = Object.values(pages).map((page: any) => ({
         title: page.title,
         extract: page.extract,
-        url: page.canonicalurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`
+        url: page.canonicalurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
       }));
 
       return {
         query,
-        results
+        results,
       };
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error calling Wikipedia API:', error);
 
-      if (error.response) {
+      if (axios.isAxiosError(error) && error.response) {
         console.error(`Status: ${error.response.status}`);
         console.error(`Data: ${error.response.data}`);
         throw new Error(`Wikipedia API error: ${error.response.status} - ${JSON.stringify(error.response.data)}`);
-      } else {
+      } else if (error instanceof Error) {
         throw new Error(`Wikipedia API error: ${error.message}`);
       }
+      throw new Error('An unknown Wikipedia API error occurred');
     }
   }
 }
-
-module.exports = WikipediaTool;

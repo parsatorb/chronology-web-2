@@ -2,11 +2,16 @@
  * News Search Tool
  * Searches for news articles based on a query and date range
  */
-const axios = require('axios');
-const BaseTool = require('./base');
+import axios from 'axios';
+import BaseTool from './base';
+import { ToolsConfig } from '../config/default';
 
-class NewsSearchTool extends BaseTool {
-  constructor(config = {}) {
+type NewsSearchToolConfig = ToolsConfig['news_search'];
+
+export default class NewsSearchTool extends BaseTool {
+  protected apiUrl: string;
+
+  constructor(config: NewsSearchToolConfig) {
     super(config);
     this.name = 'news_search';
     this.description = 'Search for news articles based on a query and date range';
@@ -15,44 +20,44 @@ class NewsSearchTool extends BaseTool {
 
   /**
    * Get the parameter schema for the tool
-   * @returns {Object} - The parameter schema
+   * @returns The parameter schema
    */
-  getParameterSchema() {
+  getParameterSchema(): Record<string, any> {
     return {
       query: {
         type: 'string',
         description: 'The search query',
-        required: true
+        required: true,
       },
       start_date: {
         type: 'string',
         description: 'The start date for the search (YYYY-MM-DD)',
-        required: true
+        required: true,
       },
       end_date: {
         type: 'string',
         description: 'The end date for the search (YYYY-MM-DD)',
-        required: true
+        required: true,
       },
       top_k: {
         type: 'number',
         description: 'The number of results to return',
         required: false,
-        default: 20
-      }
+        default: 20,
+      },
     };
   }
 
   /**
    * Execute the news search with the given parameters
-   * @param {Object} params - Parameters for the news search
-   * @param {string} params.query - The search query
-   * @param {string} params.start_date - The start date for the search (YYYY-MM-DD)
-   * @param {string} params.end_date - The end date for the search (YYYY-MM-DD)
-   * @param {number} params.top_k - The number of results to return
-   * @returns {Promise<Object>} - The search results
+   * @param params - Parameters for the news search
+   * @param params.query - The search query
+   * @param params.start_date - The start date for the search (YYYY-MM-DD)
+   * @param params.end_date - The end date for the search (YYYY-MM-DD)
+   * @param params.top_k - The number of results to return
+   * @returns The search results
    */
-  async execute(params = {}) {
+  async execute(params: { query: string; start_date: string; end_date: string; top_k?: number }): Promise<any> {
     const { query, start_date, end_date, top_k = 20 } = params;
 
     if (!query) {
@@ -73,15 +78,12 @@ class NewsSearchTool extends BaseTool {
       query,
       start_date,
       end_date,
-      top_k
+      top_k,
     };
     console.log('Payload for news search API:', payload);
 
     try {
       const response = await axios.post(this.apiUrl, payload);
-
-      // Log the raw response for debugging
-      // console.log('News search API raw response:', JSON.stringify(response.data, null, 2));
 
       // Ensure we have a consistent response format
       // If the response doesn't have an 'articles' property, but has a 'results' property,
@@ -97,18 +99,17 @@ class NewsSearchTool extends BaseTool {
       }
 
       return result;
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error calling news search API:', error);
 
-      if (error.response) {
+      if (axios.isAxiosError(error) && error.response) {
         console.error(`Status: ${error.response.status}`);
         console.error(`Data: ${error.response.data}`);
         throw new Error(`News search API error: ${error.response.status} - ${JSON.stringify(error.response.data)}`);
-      } else {
+      } else if (error instanceof Error) {
         throw new Error(`News search API error: ${error.message}`);
       }
+      throw new Error('An unknown news search API error occurred');
     }
   }
 }
-
-module.exports = NewsSearchTool;

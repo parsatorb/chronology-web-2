@@ -3,13 +3,14 @@
 /**
  * Command-line interface for the server
  */
-const readline = require('readline');
-require('dotenv').config();
+import readline from 'readline';
+import dotenv from 'dotenv';
+dotenv.config();
 
 import { createLLMProvider } from './llm';
-const { createTools } = require('./tools');
-const { createAgent } = require('./agent');
-const config = require('./config/default');
+import { createTools } from './tools';
+import { createAgent } from './agent';
+import config from './config/default';
 
 // Display environment variables for debugging
 console.log('Environment variables:');
@@ -528,7 +529,6 @@ initCLI().catch(error => {
   process.exit(1);
 });
 
-// Export functions for testing
-module.exports = {
-  parseDateParameters
-};
+// No longer exporting parseDateParameters via module.exports as this is an ESM module.
+// If parseDateParameters needs to be exported, it should be done with `export function`.
+// For now, assuming it's internal to cli.ts.

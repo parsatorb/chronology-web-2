@@ -25,8 +25,8 @@ export async function createLLMProvider(provider: string, config = {}) {
   }
 }
 
-module.exports = {
-  createLLMProvider,
+export {
   OpenAIProvider,
-  AnthropicProvider
+  AnthropicProvider,
+  OpenAICompatibleProvider
 };

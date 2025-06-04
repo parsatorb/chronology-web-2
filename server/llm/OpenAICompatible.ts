@@ -1,4 +1,4 @@
-import BaseLLMProvider from './base'
+import { BaseLLMProvider } from './base';
 import { OpenAI } from 'openai';
 
 import { parseErrorMessage } from '@server/utils';
