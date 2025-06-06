@@ -8,7 +8,7 @@ import {
   ResponsiveContainer,
   ComposedChart,
 } from 'recharts'
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RouterOutputs } from '@/shared/types/Router.types';
 import { format } from 'date-fns'
 
@@ -105,6 +105,10 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
 
     } 
   };
+
+  useEffect(()=>{
+    setHoveredArticles([])
+  }, [forecastData])
 
   // const handleChartMouseLeave = () => {
   // };

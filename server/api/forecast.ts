@@ -168,7 +168,7 @@ export const forecastRouter = router({
             search_results: { results: r.articles ?? [] },
             persistedForecastId: createdForecast.id, // Return the ID for reference
           });
-
+          console.log("Task being updated")
           // Task now has forecasts
           await ctx.prisma.task.update({
             where: { id: taskId },

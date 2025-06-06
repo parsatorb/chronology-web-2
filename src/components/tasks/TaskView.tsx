@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ForecastChart } from '@/components/charts/ForecastChart'
@@ -15,6 +15,8 @@ interface TaskViewProps {
 
 export function TaskView({ task, market }: TaskViewProps) { // Updated props
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
+
 
   const testMode = useAppSelector((state) => state.app.testMode)
   const [tokenId, setTokenId] = useState<string>("")
@@ -25,12 +27,21 @@ export function TaskView({ task, market }: TaskViewProps) { // Updated props
     mutate:       makeForecast,
     isPending:    isLoading,
     error,
-  } = useMutation(trpc.forecast.compare.mutationOptions({}));
+  } = useMutation(trpc.forecast.compare.mutationOptions({
+    onSuccess: ()=>{
+      queryClient.invalidateQueries({
+        queryKey: trpc.forecast.getByTaskId.queryKey({ taskId: task.id })
+      });
+      queryClient.invalidateQueries({
+        queryKey: trpc.tasks.getAll.queryKey()
+      })
+    }
+  }));
 
   const {
     data: forecastData
   }= useQuery(trpc.forecast.getByTaskId.queryOptions({taskId: task.id}))
-
+  console.log(task)
   const hasData = task.hasForecasts;
 
   useEffect(() => {
