@@ -1,11 +1,14 @@
 import { useAppSelector } from '@/hooks/redux'
 import { TaskContainer } from '../tasks/TaskContainer'
+import { useTRPC } from '@/utils/trpc';
+import { useQuery } from '@tanstack/react-query';
 
 export function MainContent() {
   const selectedTaskId = useAppSelector((state) => state.tasks.selectedTaskId)
-  const selectedTask = useAppSelector((state) => 
-    state.tasks.tasks.find(task => task.id === selectedTaskId)
-  )
+
+  const trpc = useTRPC()
+  const { data: tasks } = useQuery(trpc.tasks.getAll.queryOptions());
+  const selectedTask = tasks?.find(task => task.id === selectedTaskId)
 
   if (!selectedTask) {
     return (

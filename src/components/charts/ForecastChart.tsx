@@ -8,21 +8,19 @@ import {
   ResponsiveContainer,
   ComposedChart,
 } from 'recharts'
-import { useState } from 'react'; // Added useState
-import {
-  ForecastArticle,
-} from '../../store/features/forecast/forecastSlice' // Corrected import path
+import { useState } from 'react';
 import { RouterOutputs } from '@/shared/types/Router.types';
 import { format } from 'date-fns'
+
+type ForecastResponse = RouterOutputs["forecast"]["getByTaskId"]
+type Articles = ForecastResponse[number]["articles"][number]
 
 interface ChartDataPoint {
   date: string
   forecastValue?: number 
   historicalPrice?: number
-  articles?: ForecastArticle[]; // Added articles field
+  articles?: Articles[];
 }
-
-type ForecastResponse = RouterOutputs["forecast"]["compare"]
 
 interface ForecastChartProps {
   data: ForecastResponse | null | undefined;
@@ -60,23 +58,23 @@ const parseForecastString = (forecastStr: string): number | undefined => {
 export function ForecastChart({ data: forecastData, isLoading, error }: ForecastChartProps) {
 
   const parseForecastResponseToChartData = (response: ForecastResponse | null | undefined): ChartDataPoint[] => {
-    if (!response || !response.forecasts || response.forecasts.length === 0) {
+    if (!response || response.length === 0) {
       return []
     }
 
-    return response.forecasts.map((point) => {
-      const forecastValue = parseForecastString(point.forecast)
+    return response.map((point) => {
+      const forecastValue = parseForecastString(point.forecastResult)
       return {
-        date: format(new Date(point.historicalDataPoint.timestamp * 1000), 'MMM dd, yyyy'),
-        forecastValue: forecastValue,
-        historicalPrice: point.historicalDataPoint.price,
-        articles: point.search_results?.results || [], // Populate articles
+        date: format(new Date(point.historicalTimestamp ?? 0 * 1000), 'MMM dd, yyyy'), // TODO, this should never be null
+        forecastValue: forecastValue ?? undefined,
+        historicalPrice: point.historicalPrice ?? undefined,
+        articles: point.articles ?? undefined, // Populate articles
       }
     }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }
 
   const chartData = parseForecastResponseToChartData(forecastData)
-  const [hoveredArticles, setHoveredArticles] = useState<ForecastArticle[]>([]);
+  const [hoveredArticles, setHoveredArticles] = useState<Articles[]>([]);
   const [hoveredChartValues, setHoveredChartValues] = useState<{ date: string; forecastValue?: number; historicalPrice?: number } | null>(null);
 
   const handleChartMouseMove = (nextState: any) => {

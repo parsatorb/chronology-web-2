@@ -1,21 +1,19 @@
-import { useState, Dispatch, SetStateAction, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Task } from '@/store/features/tasks/tasksSlice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ForecastChart } from '@/components/charts/ForecastChart'
 import { useAppSelector } from '@/hooks/redux'
 import { PolymarketMarket } from '@/shared/types/PolymarketEventSearch.types'
 import { useTRPC } from '@/utils/trpc';
-
+import { RouterOutputs } from '@/shared/types/Router.types';
 
 interface TaskViewProps {
-  task: Task
+  task: RouterOutputs["tasks"]["getAll"][number]
   market: PolymarketMarket | null
-  onForecastStatusChange: (isActiveOrCompleted: boolean) => void // New prop
 }
 
-export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps) { // Updated props
+export function TaskView({ task, market }: TaskViewProps) { // Updated props
   const trpc = useTRPC();
 
   const testMode = useAppSelector((state) => state.app.testMode)
@@ -23,20 +21,17 @@ export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps
   const [limit, setLimit] = useState<number>(30)
   const [query, setQuery] = useState<string>("");
 
-  // const [getForecast, { data: forecastData, isLoading, error }] = useGetForecastMutation()
   const {
-    mutate:       getForecast,
-    data:         forecastData,
+    mutate:       makeForecast,
     isPending:    isLoading,
     error,
-  } = useMutation(trpc.forecast.compare.mutationOptions());
+  } = useMutation(trpc.forecast.compare.mutationOptions({}));
 
-  const isForecastActiveOrCompleted = isLoading || !!forecastData;
+  const {
+    data: forecastData
+  }= useQuery(trpc.forecast.getByTaskId.queryOptions({taskId: task.id}))
 
-  // Effect to notify parent about forecast status change
-  useEffect(() => {
-    onForecastStatusChange(isForecastActiveOrCompleted);
-  }, [isForecastActiveOrCompleted, onForecastStatusChange]);
+  const hasData = task.hasForecasts;
 
   useEffect(() => {
     if (market) {
@@ -59,10 +54,11 @@ export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps
       return;
     }
     
-    await getForecast({
+    await makeForecast({
       question: query,
-      tokenId: tokenId,
+      polymarketTokenId: tokenId,
       limit: limit,
+      taskId: task.id
     })
   }
 
@@ -79,7 +75,7 @@ export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Enter your forecast question"
-              disabled={isForecastActiveOrCompleted}
+              disabled={hasData}
               onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
             />
           </div>
@@ -90,7 +86,7 @@ export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps
               value={tokenId}
               onChange={(e) => setTokenId(e.target.value)}
               placeholder="Enter token ID"
-              disabled={isForecastActiveOrCompleted}
+              disabled={hasData}
               onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
             />
           </div>
@@ -102,11 +98,11 @@ export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps
               value={limit}
               onChange={(e) => setLimit(parseInt(e.target.value, 10) || 0)}
               placeholder="e.g., 30"
-              disabled={isForecastActiveOrCompleted}
+              disabled={hasData}
               onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
             />
           </div>
-          {!isForecastActiveOrCompleted && (
+          {!hasData && (
             <Button onClick={handleSubmit} disabled={isLoading} className="w-full md:w-auto">
               {isLoading ? 'Loading Forecast...' : 'Get Forecast'}
             </Button>

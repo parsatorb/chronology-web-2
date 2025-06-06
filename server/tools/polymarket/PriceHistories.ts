@@ -1,22 +1,22 @@
 // TODO: Format this into a tool compatible with BaseTool for LLMS
 
-interface PricesHistoryParams {
+export interface PricesHistoryParams {
   interval?: string;
   market: string;
   fidelity?: number;
 }
 
-interface TimeSeriesPoint {
+export interface TimeSeriesPoint {
     timestamp: number; // UTC timestamp
     price: number; // Should be a number between 0 and 1
 }
 
-interface PricesHistoryResponse {
+export interface PricesHistoryResponse {
   data: TimeSeriesPoint[];
   success: boolean;
 }
 
-async function fetchPolymarketPricesHistory(
+export async function fetchPolymarketPricesHistory(
   params: PricesHistoryParams
 ): Promise<PricesHistoryResponse> {
   const { interval = 'all', market, fidelity = 720 } = params;
@@ -75,6 +75,3 @@ if (require.main === module) {
     console.log(results);
   });
 }
-
-
-export { fetchPolymarketPricesHistory, type PricesHistoryParams, type PricesHistoryResponse };

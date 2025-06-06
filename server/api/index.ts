@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { router, procedure } from '@server/trpc/core';
 import initPolymarketRouter from './polymarket';
 import { forecastRouter } from './forecast';
+import { taskRouter } from './tasks';
 import express from 'express';
 import type { Router } from 'express';
 
@@ -29,6 +30,7 @@ export function buildRestRouter(): Router {
 export const appRouter = router({
   forecast: forecastRouter,
   telemetry: telemetryRouter,
+  tasks: taskRouter, // Add the new tasks router
   health: procedure.query(({ ctx }) => ({
     status: 'ok',
     agents: Object.keys(ctx.agents),

@@ -19,6 +19,8 @@ import { BaseAgent, createAgent } from './agent';
 
 import { appRouter, buildRestRouter } from './api';
 import { Context } from './trpc/core';
+import prisma from './db';
+
 
 
 export async function createContext(): Promise<Context> {
@@ -44,7 +46,7 @@ export async function createContext(): Promise<Context> {
     ),
   };
 
-  return { agents };
+  return { agents, prisma };
 }
 
 async function main() {

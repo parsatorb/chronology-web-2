@@ -2,7 +2,8 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "outDir": "../dist/server",
-    "rootDir": "."
+    "rootDir": ".",
+    "composite": true
   },
   "include": ["**/*.ts", "agent/index.ts"]
 }

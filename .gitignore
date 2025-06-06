@@ -37,3 +37,9 @@ coverage
 
 # VSCode
 .vscode/
+
+
+# Prisma
+/generated/prisma
+*.db
+*.db-journal

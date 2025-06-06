@@ -1,0 +1,66 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Task {
+  id           String   @id @default(uuid())
+  name         String
+  hasForecasts Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  forecasts Forecast[] // A task can have multiple associated forecasts
+}
+
+model Forecast {
+  id                  String   @id @default(uuid())
+  question            String
+  polymarketTokenId   String?
+  limit               Int?
+  forecastResult      String // The AI's forecast string, e.g., "Yes: 85%, No: 15%"
+  error               String?
+  details             String?
+  forecastParams      Json?
+  historicalTimestamp Int?
+  historicalPrice     Float?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relation to Task
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId String
+
+  // Relation to ForecastArticles
+  articles ForecastArticle[]
+}
+
+model ForecastArticle {
+  id           String    @id @default(uuid())
+  title        String
+  date         DateTime?
+  url          String
+  text         String?
+  sourceDomain String?
+  source       String?
+  content      String?
+  score        Float?
+
+  // Relation to Forecast
+  forecast   Forecast @relation(fields: [forecastId], references: [id], onDelete: Cascade)
+  forecastId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
