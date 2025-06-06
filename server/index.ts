@@ -20,8 +20,8 @@ import { BaseAgent, createAgent } from './agent';
 import { appRouter, buildRestRouter } from './api';
 import { Context } from './trpc/core';
 
-async function main() {
 
+export async function createContext(): Promise<Context> {
   /* ───────────────── init agents & tools ───── */
   const llmConfig    = config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, "defaultProvider">];
   const llmProvider  = await createLLMProvider(config.llm.defaultProvider, llmConfig);
@@ -44,12 +44,10 @@ async function main() {
     ),
   };
 
-  /* ───────────────── context factory ───────── */
-  function createContext(): Context {
-    return { agents };
-  }
+  return { agents };
+}
 
-  /* ───────────────── Express HTTP server ───── */
+async function main() {
   const app    = express();
   const server = http.createServer(app);
 
@@ -80,7 +78,7 @@ async function main() {
 
   /* graceful shutdown */
   process.on('SIGTERM', () => {
-    console.log('SIGTERM – closing WebSocket connections');
+    console.log('SIGTERM -> closing WebSocket connections');
     wss.clients.forEach((client) => client.close());
     server.close();
   });
@@ -94,7 +92,6 @@ async function main() {
 
 }
 
-// Run the async main() and catch any errors
 main().catch((err) => {
   console.error("Fatal startup error:", err);
   process.exit(1);
