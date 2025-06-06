@@ -41,7 +41,6 @@ export function TaskView({ task, market }: TaskViewProps) { // Updated props
   const {
     data: forecastData
   }= useQuery(trpc.forecast.getByTaskId.queryOptions({taskId: task.id}))
-  console.log(task)
   const hasData = task.hasForecasts;
 
   useEffect(() => {
@@ -64,13 +63,13 @@ export function TaskView({ task, market }: TaskViewProps) { // Updated props
       // For example: setMockForecastData(generateMockForecastResponse());
       return;
     }
-    
-    await makeForecast({
+    const params = {
       question: query,
-      polymarketTokenId: tokenId,
       limit: limit,
-      taskId: task.id
-    })
+      taskId: task.id,
+      polymarketTokenId: tokenId.trim().length > 0 ? tokenId : undefined,
+    }
+    await makeForecast(params)
   }
 
   return (

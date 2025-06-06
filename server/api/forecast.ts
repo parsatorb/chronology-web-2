@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, procedure } from '../trpc/core';
-import { fetchPolymarketPricesHistory } from '../tools/polymarket/PriceHistories';
+import { fetchPolymarketPricesHistory, TimeSeriesPoint } from '../tools/polymarket/PriceHistories';
 
 import { observable } from '@trpc/server/observable';
 import { EventEmitter } from 'events';
+import { timeStamp } from 'console';
 
 const forecastEvents = new EventEmitter();
 
@@ -25,7 +26,7 @@ const v2Input    = baseInput.extend({
 const smartInput     = baseInput.extend({ today: z.string().optional() });
 const enhancedInput  = smartInput; // same fields
 const compareInput   = baseInput.extend({
-  polymarketTokenId: z.string().trim().min(1), // Changed to polymarketTokenId
+  polymarketTokenId: z.string().trim().min(1).optional(), // Changed to polymarketTokenId
   limit  : z.number().int().positive().optional(),
   taskId : z.string(),
 });
@@ -113,14 +114,22 @@ export const forecastRouter = router({
   compare: procedure.input(compareInput).mutation(async ({ input, ctx }) => {
     const { question, polymarketTokenId, limit, taskId } = input;
 
+    let history: TimeSeriesPoint[]
     /* 1. Pull price history */
-    const histResp = await fetchPolymarketPricesHistory({ market: polymarketTokenId });
-    if (!histResp?.success || !histResp.data)
-      throw new TRPCError({ code: 'BAD_REQUEST', message: 'Failed to fetch price history' });
+    if (polymarketTokenId){
+      const histResp = await fetchPolymarketPricesHistory({ market: polymarketTokenId });
+      if (!histResp?.success || !histResp.data)
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Failed to fetch price history' });
 
-    let history = histResp.data ;
-    if (limit && history.length > limit) history = history.slice(-limit);
-    if (history.length === 0) return { question, polymarketTokenId, forecasts: [] };
+      history = histResp.data ;
+      if (limit && history.length > limit) history = history.slice(-limit);
+      if (history.length === 0) return { question, polymarketTokenId, forecasts: [] };
+    } else {
+      history = Array.from({ length: (limit??0) + 1 }, (_, i) => ({ // 86400000 is a day in ms
+                    timestamp: Math.floor(new Date(Date.now() - i * 86400000).setHours(0, 0, 0, 0) / 1000),
+                    price: null
+                }));
+    }
 
     /* 2. For each historical point, run the agent with a 30-day window */
     const forecasts = [];
@@ -168,7 +177,7 @@ export const forecastRouter = router({
             search_results: { results: r.articles ?? [] },
             persistedForecastId: createdForecast.id, // Return the ID for reference
           });
-          console.log("Task being updated")
+
           // Task now has forecasts
           await ctx.prisma.task.update({
             where: { id: taskId },

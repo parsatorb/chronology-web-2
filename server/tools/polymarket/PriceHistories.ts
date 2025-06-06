@@ -8,7 +8,7 @@ export interface PricesHistoryParams {
 
 export interface TimeSeriesPoint {
     timestamp: number; // UTC timestamp
-    price: number; // Should be a number between 0 and 1
+    price: number | null; // Should be a number between 0 and 1
 }
 
 export interface PricesHistoryResponse {
