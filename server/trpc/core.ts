@@ -1,9 +1,10 @@
 import { initTRPC } from '@trpc/server';
 import superjson from 'superjson';
+import { BaseAgent } from '@server/agent';
 
 export interface Context {
   /** expose your agents everywhere */
-  agents: Record<string, any>;
+  agents: Record<string, BaseAgent>;
 }
 
 export const t = initTRPC.context<Context>().create({

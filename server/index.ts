@@ -32,7 +32,7 @@ async function main() {
   }
   const tools = await createTools(unifiedTools);
 
-  const agents = {
+  const agents: Record<string, BaseAgent> = {
     forecast: await createAgent('forecast', config, llmProvider, tools),
     smart_forecast: await createAgent('smart_forecast', config, llmProvider, tools),
     enhanced_smart_forecast: await createAgent(
