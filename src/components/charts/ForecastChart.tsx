@@ -10,10 +10,9 @@ import {
 } from 'recharts'
 import { useState } from 'react'; // Added useState
 import {
-  ForecastResponse,
-  ForecastPoint,
   ForecastArticle,
 } from '../../store/features/forecast/forecastSlice' // Corrected import path
+import { RouterOutputs } from '@/shared/types/Router.types';
 import { format } from 'date-fns'
 
 interface ChartDataPoint {
@@ -22,6 +21,8 @@ interface ChartDataPoint {
   historicalPrice?: number
   articles?: ForecastArticle[]; // Added articles field
 }
+
+type ForecastResponse = RouterOutputs["forecast"]["compare"]
 
 interface ForecastChartProps {
   data: ForecastResponse | null | undefined;
@@ -63,13 +64,13 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
       return []
     }
 
-    return response.forecasts.map((point: ForecastPoint) => {
+    return response.forecasts.map((point) => {
       const forecastValue = parseForecastString(point.forecast)
       return {
         date: format(new Date(point.historicalDataPoint.timestamp * 1000), 'MMM dd, yyyy'),
         forecastValue: forecastValue,
         historicalPrice: point.historicalDataPoint.price,
-        articles: point.search_results.results || [], // Populate articles
+        articles: point.search_results?.results || [], // Populate articles
       }
     }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }
@@ -123,9 +124,10 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
         </div>
       )}
       
-      {forecastData?.message && !chartData.length && !isLoading && (
+      {error && !chartData.length && !isLoading && (
          <div className="mb-6 p-3 bg-muted text-muted-foreground rounded-md text-sm">
-            {forecastData.message}
+            {error.message || error}
+            {console.log(error)}
          </div>
       )}
 

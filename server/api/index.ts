@@ -3,15 +3,10 @@
  */
 import { z } from 'zod';
 import { router, procedure } from '@server/trpc/core';
-
-/* ───────────────── forecast ──────────────── */
-export const forecastRouter = router({
-  process: procedure
-    .input(z.object({ question: z.string() }))
-    .mutation(async ({ input, ctx }) => {
-      return ctx.agents.forecast.process(input.question);
-    }),
-});
+import initPolymarketRouter from './polymarket';
+import { forecastRouter } from './forecast';
+import express from 'express';
+import type { Router } from 'express';
 
 /* ───────────────── polymarket (stub) ─────── */
 export const polymarketRouter = router({
@@ -28,6 +23,18 @@ export const telemetryRouter = router({
       /* … */
     }),
 });
+
+// Legacy Routes, TODO: Port to tRPC
+export function buildRestRouter(): Router {
+  const router = express.Router();
+
+  router.use('/polymarket', initPolymarketRouter());
+
+  // (mount any other legacy routers here)
+  // router.use('/forecast', legacyForecastRouter());
+
+  return router;
+}
 
 /* ───────────────── health / meta ─────────── */
 export const appRouter = router({

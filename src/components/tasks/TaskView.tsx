@@ -1,11 +1,13 @@
 import { useState, Dispatch, SetStateAction, useEffect, useCallback } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Task } from '@/store/features/tasks/tasksSlice'
-import { useGetForecastMutation, ForecastResponse } from '@/store/features/forecast/forecastSlice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ForecastChart } from '@/components/charts/ForecastChart'
 import { useAppSelector } from '@/hooks/redux'
 import { PolymarketMarket } from '@/shared/types/PolymarketEventSearch.types'
+import { useTRPC } from '@/utils/trpc';
+
 
 interface TaskViewProps {
   task: Task
@@ -14,12 +16,21 @@ interface TaskViewProps {
 }
 
 export function TaskView({ task, market, onForecastStatusChange }: TaskViewProps) { // Updated props
+  const trpc = useTRPC();
+
   const testMode = useAppSelector((state) => state.app.testMode)
   const [tokenId, setTokenId] = useState<string>("")
   const [limit, setLimit] = useState<number>(30)
   const [query, setQuery] = useState<string>("");
 
-  const [getForecast, { data: forecastData, isLoading, error }] = useGetForecastMutation()
+  // const [getForecast, { data: forecastData, isLoading, error }] = useGetForecastMutation()
+  const {
+    mutate:       getForecast,
+    data:         forecastData,
+    isPending:    isLoading,
+    error,
+  } = useMutation(trpc.forecast.compare.mutationOptions());
+
   const isForecastActiveOrCompleted = isLoading || !!forecastData;
 
   // Effect to notify parent about forecast status change

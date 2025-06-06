@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { router, procedure } from '../trpc/core';          // ← see “core.ts”
-import { fetchPolymarketPricesHistory } from '../tools/polymarket/PriceHistories.js';
+import { router, procedure } from '../trpc/core';
+import { fetchPolymarketPricesHistory } from '../tools/polymarket/PriceHistories';
 
 /* ------------------------------------------------------------------ *
  *  Shared helpers & types                                             *

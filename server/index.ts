@@ -15,9 +15,9 @@ import { applyWSSHandler } from '@trpc/server/adapters/ws';
 import { createLLMProvider } from './llm';
 import { createTools } from './tools';
 import config from './config/default';
-import { createAgent } from './agent';
+import { BaseAgent, createAgent } from './agent';
 
-import { appRouter } from './api';
+import { appRouter, buildRestRouter } from './api';
 import { Context } from './trpc/core';
 
 async function main() {
@@ -61,6 +61,7 @@ async function main() {
       createContext,
     }),
   );
+  app.use('/api', buildRestRouter());   // now served over HTTP(S)
 
   /* ───────────────── optional static front ─── */
   if (process.env.NODE_ENV === 'production') {
