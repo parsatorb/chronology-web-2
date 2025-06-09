@@ -14,53 +14,184 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Agent:
+// A particular set of hyperparameters + tools
+model Agent {
+  id              String  @id @default(uuid())
+  name            String
+  description     String?
+  hyperparameters Json?
+  tools           Json? // list of tools available to the agent
+
+  tasks     Task[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Tasks:
+// A single question being asked of an Agent. 
+// Links to multiple Forecasts (uniquely) and HistoricalMarket (not-uniquely)
 model Task {
-  id           String   @id @default(uuid())
-  name         String
-  hasForecasts Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                 String            @id @default(uuid())
+  name               String
+  agent              Agent             @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agentId            String
+  historicalMarket   HistoricalMarket? @relation(fields: [historicalMarketId], references: [id], onDelete: Cascade)
+  historicalMarketId String?
+  question           String?
+  hasForecasts       Boolean           @default(false)
 
-  forecasts Forecast[] // A task can have multiple associated forecasts
-}
-
-model Forecast {
-  id                  String   @id @default(uuid())
-  question            String
-  polymarketTokenId   String?
-  limit               Int?
-  forecastResult      String // The AI's forecast string, e.g., "Yes: 85%, No: 15%"
-  error               String?
-  details             String?
-  forecastParams      Json?
-  historicalTimestamp Int?
-  historicalPrice     Float?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  // Relation to Task
-  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  taskId String
-
-  // Relation to ForecastArticles
-  articles ForecastArticle[]
-}
-
-model ForecastArticle {
-  id           String    @id @default(uuid())
-  title        String
-  date         DateTime?
-  url          String
-  text         String?
-  sourceDomain String?
-  source       String?
-  content      String?
-  score        Float?
-
-  // Relation to Forecast
-  forecast   Forecast @relation(fields: [forecastId], references: [id], onDelete: Cascade)
-  forecastId String
+  forecasts    Forecast[]
+  panels       PanelTask[]
+  visibilities UserTaskVisibility[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  User User[] @relation("OwnerTasks")
+
+  evals Eval[]
+}
+
+// Eval:
+// Abstract Class of Evaluations/Metrics. 
+// Maps a set of Forecasts & HistoricalPrices (along with possibly other data) -- selected via date filters -- to a scalar evaluation metric. 
+model Eval {
+  id         String @id @default(uuid())
+  metricType String
+  score      Float
+  filters    Json? // date windows, other params, etc.
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task   Task?   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId String?
+}
+
+// Forecast:
+// A single datapoint/prediction (Yes=80%, No=20%). Tied to a task
+// Multiple forecasts can exist for a single timestamp/task (different seeds). Will tie to multiple DataItems it used during its reasoning as well as a trace of its reasoning.
+model Forecast {
+  id             String             @id @default(uuid())
+  task           Task               @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId         String
+  timestamp      DateTime           @default(now())
+  prediction     Float // eg, 0.8
+  seed           Int?
+  error          String?
+  details        String?
+  reasoningTrace Json?
+  usedData       ForecastDataItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  HistoricalPrice HistoricalPrice[]
+}
+
+// HistoricalPrice
+// Polymarket price at a particular point in time. Belongs to a HistoricalMarket
+model HistoricalPrice {
+  id                 String           @id @default(uuid())
+  historicalMarket   HistoricalMarket @relation(fields: [historicalMarketId], references: [id], onDelete: Cascade)
+  historicalMarketId String
+  timestamp          DateTime
+  price              Float
+  forecasts          Forecast[]
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+}
+
+// HistoricalMarket
+// Metadata about HistoricalPrice. A HistoricalMarket will contain many HistoricalPrices.
+model HistoricalMarket {
+  id          String            @id @default(uuid())
+  tokenId     String            @unique // this is the unique id provided by external source
+  slug        String            @unique // “will_biden_win_2024”
+  description String?
+  source      String? // “Polymarket” -- will likely expand to other markets as well, eg, ibkr
+  prices      HistoricalPrice[]
+  tasks       Task[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+// Panel (called "Dashboards" in the UI):
+// A collection of Tasks
+model Panel {
+  id          String      @id @default(uuid())
+  name        String
+  description String?
+  tasks       PanelTask[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+// DataItem
+// A single piece of data which an Agent may pull to support their reasoning and forecast. 
+// The Abstract representation of something like a news Article.
+model DataItem {
+  id        String             @id @default(uuid())
+  title     String?
+  url       String?
+  source    String? // “New York Times”, “Reuters”, …  publishedAt  DateTime?
+  forecasts ForecastDataItem[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+}
+
+// Users
+// Credentials for individual users to create their own Tasks. 
+// Each User will have a list of Tasks they have visibility over (including ones they create) but do not own them uniquely (others may see or used its cache if they ask the same questiono)
+model User {
+  id           String               @id @default(uuid())
+  email        String               @unique
+  name         String?
+  superuser    Boolean              @default(false)
+  tasksCreated Task[]               @relation("OwnerTasks")
+  visibleTasks UserTaskVisibility[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+/**
+ * ───────────────────────────────  Join tables  ───────────────────────────────
+ */
+
+model UserTaskVisibility {
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  task   Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId String
+  level  VisibilityLevel @default(OWNER)
+
+  @@id([userId, taskId])
+}
+
+enum VisibilityLevel {
+  OWNER
+  SHARED
+  INTERNAL
+  PUBLIC
+}
+
+model PanelTask {
+  panel   Panel  @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  panelId String
+  task    Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  taskId  String
+
+  @@id([panelId, taskId])
+}
+
+model ForecastDataItem {
+  forecast       Forecast @relation(fields: [forecastId], references: [id], onDelete: Cascade)
+  forecastId     String
+  dataItem       DataItem @relation(fields: [dataItemId], references: [id], onDelete: Cascade)
+  dataItemId     String
+  relevanceScore Float?
+  BM25Score      Float?
+
+  @@id([forecastId, dataItemId])
 }
