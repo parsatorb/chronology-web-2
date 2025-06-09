@@ -9,7 +9,7 @@ export const taskRouter = router({
     .input(
       z.object({
         name: z.string().min(1),
-        question: z.string(), // Add question field
+        question: z.string().optional(), // Add question field
         agentId: z.uuid().optional(), // Make agentId optional
       }),
     )

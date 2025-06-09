@@ -7,11 +7,6 @@ import { MessageParam } from '@anthropic-ai/sdk/resources';
 import { BaseLLMConfig } from '@server/config/default';
 import { ChatCompletionMessageParam } from 'openai/resources';
 
-
-export interface BaseLLMProviderConfig {
-  [key: string]: unknown;
-}
-
 export class BaseLLMProvider {
   protected config: BaseLLMConfig;
 

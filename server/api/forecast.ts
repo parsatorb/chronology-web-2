@@ -44,6 +44,7 @@ const enhancedInput  = smartInput; // same fields
 const compareInput   = baseInput.extend({
   polymarketTokenId: z.string().trim().min(1).optional(), // Changed to polymarketTokenId
   limit  : z.number().int().positive().optional(),
+  question: z.string().trim().min(1).optional() // Question may be sent here for the first time (UI)
 });
 
 /* ------------------------------------------------------------------ *
@@ -138,8 +139,18 @@ export const forecastRouter = router({
   /* --------  POST /api/forecast/compare -------- */
   compare: procedure.input(compareInput).mutation(async ({ input, ctx }) => {
     const { polymarketTokenId, limit, taskId } = input;
-
-    const question = await getQuestionFromTaskId(ctx, taskId);
+    let question = input.question;
+    console.log(question)
+    if (!question) {
+      question = await getQuestionFromTaskId(ctx, taskId); // If not supplied, say in CLI
+    } else {
+      // If question is supplied for the first time (e.g., from UI), save it to the task
+      await ctx.prisma.task.update({
+        where: { id: taskId },
+        data: { question: question },
+      });
+    }
+    
 
     let history: TimeSeriesPoint[]
     /* 2. Pull price history */

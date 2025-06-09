@@ -63,7 +63,6 @@ async function example() {
       fidelity: 720 // In minutes
     });
     
-    console.log('Price history data:', priceHistory);
     return priceHistory;
   } catch (error) {
     console.error('Failed to fetch price history:', error);
