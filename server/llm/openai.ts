@@ -3,18 +3,15 @@
  */
 import { OpenAI } from 'openai';
 import { ChatCompletionMessageParam } from 'openai/resources';
-import { BaseLLMProvider, BaseLLMProviderConfig } from './base';
+import { BaseLLMProvider } from './base';
+import { OpenAIConfig } from '@server/config/default';
 
-interface OpenAIProviderConfig extends BaseLLMProviderConfig {
-  apiKey?: string;
-  model?: string;
-}
 
 export default class OpenAIProvider extends BaseLLMProvider {
   private client: OpenAI | null;
   private defaultModel: string;
 
-  constructor(config: OpenAIProviderConfig = {}) {
+  constructor(config: OpenAIConfig) {
     super(config);
     this.client = null;
     this.defaultModel = config.model || 'gpt-4o-mini';

@@ -7,18 +7,11 @@ import { createLLMProvider } from '../llm/index';
 import NewsSearchTool from './news';
 import { BaseLLMProvider } from '@server/llm/base';
 import { Article } from '@server/shared/types/Article.types';
-
+import { NewsRankerConfig } from '@server/config/default';
 
 interface SearchResults {
   articles?: Article[];
   results?: Article[];
-}
-
-interface NewsRankerConfig {
-  llmType?: string;
-  llmConfig?: Record<string, any>;
-  remove_duplicates?: boolean;
-  [key: string]: any;
 }
 
 interface ExecuteParams {
@@ -49,13 +42,13 @@ export class NewsRankerTool extends BaseTool {
   private llmProvider: BaseLLMProvider | null = null;
   private newsSearchTool: NewsSearchTool | null = null;
   private readonly llmType: string;
-  private readonly llmConfig: Record<string, any>;
+  private readonly llmConfig: NewsRankerConfig["llmConfig"];
   private readonly removeDuplicates: boolean;
 
-  constructor(config: NewsRankerConfig = {}) {
+  constructor(config: NewsRankerConfig) {
     super(config);
     this.llmType = config.llmType || 'anthropic';
-    this.llmConfig = config.llmConfig || {};
+    this.llmConfig = config.llmConfig;
     this.removeDuplicates = config.remove_duplicates !== undefined ? config.remove_duplicates : true;
   }
 
@@ -66,7 +59,7 @@ export class NewsRankerTool extends BaseTool {
   public async initialize(): Promise<void> {
     // Initialize the LLM provider
     try {
-      this.llmProvider = await createLLMProvider(this.llmType, this.llmConfig);
+      this.llmProvider = await createLLMProvider(this.llmType, this.llmConfig!);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.warn(`Failed to initialize LLM provider: ${errorMessage}`);

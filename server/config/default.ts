@@ -1,6 +1,9 @@
 /**
  * Default configuration for the application
  */
+import dotenv from 'dotenv';
+dotenv.config();
+
 
 export interface ServerConfig {
   port?: string;
@@ -105,7 +108,7 @@ const config: AppConfig = {
       apiUrl: process.env.NEWS_API_URL || "http://74.235.120.93:5001/search",
       remove_duplicates:
         process.env.NEWS_RANKER_REMOVE_DUPLICATES !== "false",
-      llmType: "",
+      llmType: process.env.DEFAULT_LLM_PROVIDER || 'anthropic',
     },
 
     wikipedia: {},

@@ -3,18 +3,14 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { MessageParam, TextBlock } from '@anthropic-ai/sdk/resources';
-import { BaseLLMProvider, BaseLLMProviderConfig } from './base';
-
-interface AnthropicProviderConfig extends BaseLLMProviderConfig {
-  apiKey?: string;
-  model?: string;
-}
+import { BaseLLMProvider } from './base';
+import { AnthropicConfig } from '@server/config/default';
 
 export default class AnthropicProvider extends BaseLLMProvider {
   private client: Anthropic | null;
   private defaultModel: string;
 
-  constructor(config: AnthropicProviderConfig = {}) {
+  constructor(config: AnthropicConfig) {
     super(config);
     this.client = null;
     this.defaultModel = config.model || 'claude-3-5-sonnet-20240620';

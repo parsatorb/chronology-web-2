@@ -5,6 +5,7 @@
 import OpenAIProvider from './openai';
 import AnthropicProvider from './anthropic';
 import OpenAICompatibleProvider from './OpenAICompatible';
+import { BaseLLMConfig } from '@server/config/default';
 
 /**
  * Create an LLM provider based on the given configuration
@@ -12,7 +13,7 @@ import OpenAICompatibleProvider from './OpenAICompatible';
  * @param {Object} config - Configuration for the provider
  * @returns {Object} - The initialized LLM provider
  */
-export async function createLLMProvider(provider: string, config = {}) {
+export async function createLLMProvider(provider: string, config: BaseLLMConfig) {
   switch (provider.toLowerCase()) {
     case 'openai':
       return new OpenAIProvider(config);

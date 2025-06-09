@@ -2,6 +2,7 @@ import {parseErrorMessage} from '@server/utils'
 import { BaseLLMProvider } from './base';
 import { OpenAI } from 'openai';
 import { ChatCompletionMessageParam } from 'openai/resources';
+import { OpenAICompatibleConfig } from '@server/config/default';
 
 
 export default class OpenAICompatibleProvider extends BaseLLMProvider {
@@ -9,7 +10,7 @@ export default class OpenAICompatibleProvider extends BaseLLMProvider {
     private model: string;
     private baseUrl: any;
     private apiKey: string | undefined;
-    constructor(config: any = {}) {
+    constructor(config: OpenAICompatibleConfig) {
         super(config);
         this.baseUrl = config.baseURL;
         this.model = config.model;

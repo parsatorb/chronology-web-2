@@ -7,6 +7,7 @@ import NewsRankerTool from './newsRanker';
 import CalculatorTool from './calculator';
 import WikipediaTool from './wikipedia';
 import BaseTool from './base'; // Import BaseTool for typing
+import { ToolsConfig } from '@server/config/default';
 
 /**
  * Tool registry that maps tool names to their classes
@@ -42,7 +43,7 @@ export async function createTool(toolName: string, config: Record<string, any> =
  * @param toolConfigs - Map of tool names to their configurations
  * @returns Map of tool names to their instances
  */
-export async function createTools(toolConfigs: Record<string, Record<string, any>> = {}): Promise<Record<string, BaseTool>> {
+export async function createTools(toolConfigs: ToolsConfig): Promise<Record<string, BaseTool>> {
   const tools: Record<string, BaseTool> = {};
 
   for (const [toolName, config] of Object.entries(toolConfigs)) {

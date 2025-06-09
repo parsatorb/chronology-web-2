@@ -36,13 +36,9 @@ export async function createAgent(
 
     /* ───────────────── init agents & tools ───── */
   const llmConfig    = config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, "defaultProvider">];
+  
   const llmProvider  = await createLLMProvider(config.llm.defaultProvider, llmConfig);
-
-  const unifiedTools = { ...config.tools };
-  if (unifiedTools.news_ranker) {
-    unifiedTools.news_ranker = { ...unifiedTools.news_ranker, llmType: config.llm.defaultProvider, llmConfig };
-  }
-  const tools = await createTools(unifiedTools);
+  const tools = await createTools(config.tools);
 
   const AgentClass = agentRegistry[agentType];
 

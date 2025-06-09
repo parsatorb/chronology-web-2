@@ -20,6 +20,11 @@ import prisma from './db';
 
 
 export async function createContext(): Promise<Context> {
+    const llmConfig    = config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, "defaultProvider">];
+  
+    if (config.tools.news_ranker) {
+      config.tools.news_ranker = { ...config.tools.news_ranker, llmConfig };
+    }
   return { config, prisma };
 }
 
@@ -68,9 +73,11 @@ async function main() {
 
 }
 
-main().catch((err) => {
-  console.error("Fatal startup error:", err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(err => {
+    console.error("Failed to start server:", err);
+    process.exit(1);
+  });
+}
 
 export type { AppRouter } from './api';

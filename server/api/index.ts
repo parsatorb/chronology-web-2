@@ -1,22 +1,14 @@
 /**
  * Root tRPC router – replaces the old Express sub-routers
  */
-import { z } from 'zod';
 import { router, procedure } from '@server/trpc/core';
 import initPolymarketRouter from './polymarket';
 import { forecastRouter } from './forecast';
 import { taskRouter } from './tasks';
+import { agentsRouter } from './agents'; // Import the new agentsRouter
 import express from 'express';
 import type { Router } from 'express';
 
-/* ───────────────── telemetry (stub) ──────── */
-export const telemetryRouter = router({
-  log: procedure
-    .input(z.any())
-    .mutation(async ({ input, ctx }) => {
-      /* … */
-    }),
-});
 
 // Legacy Routes, TODO: Port to tRPC
 export function buildRestRouter(): Router {
@@ -29,13 +21,19 @@ export function buildRestRouter(): Router {
 /* ───────────────── health / meta ─────────── */
 export const appRouter = router({
   forecast: forecastRouter,
-  telemetry: telemetryRouter,
-  tasks: taskRouter, // Add the new tasks router
-  health: procedure.query(({ ctx }) => ({
-    status: 'ok',
-    agents: Object.keys(ctx.agents),
-    timestamp: new Date().toISOString(),
-  })),
+  // telemetry: telemetryRouter,
+  tasks: taskRouter,
+  agents: agentsRouter,
+  health: procedure.query(async ({ ctx }) => {
+    const agents = await ctx.prisma.agent.findMany({
+      select: { name: true },
+    });
+    return {
+      status: 'ok',
+      agents: agents.map(agent => agent.name),
+      timestamp: new Date().toISOString(),
+    };
+  }),
 });
 
 export type AppRouter = typeof appRouter;

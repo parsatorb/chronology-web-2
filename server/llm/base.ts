@@ -4,16 +4,18 @@
  * (ES 2022 module, TypeScript)
  */
 import { MessageParam } from '@anthropic-ai/sdk/resources';
+import { BaseLLMConfig } from '@server/config/default';
 import { ChatCompletionMessageParam } from 'openai/resources';
+
 
 export interface BaseLLMProviderConfig {
   [key: string]: unknown;
 }
 
 export class BaseLLMProvider {
-  protected config: BaseLLMProviderConfig;
+  protected config: BaseLLMConfig;
 
-  constructor(config: BaseLLMProviderConfig = {}) {
+  constructor(config: BaseLLMConfig) {
     this.config = config;
   }
 
