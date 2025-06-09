@@ -1,13 +1,8 @@
-import { z } from 'zod';
+import { z } from 'zod/v4';
 import { TRPCError } from '@trpc/server';
-import { router, procedure } from '../trpc/core';
+import { router, procedure, Context } from '../trpc/core';
 import { fetchPolymarketPricesHistory, TimeSeriesPoint } from '../tools/polymarket/PriceHistories';
-
-import { observable } from '@trpc/server/observable';
-import { EventEmitter } from 'events';
-import { timeStamp } from 'console';
-
-const forecastEvents = new EventEmitter();
+import { createAgent, ForecastAgent, EnhancedSmartForecastAgent, SmartForecastAgent } from '../agent'; // Import createAgent and AgentType
 
 /* ------------------------------------------------------------------ *
  *  Shared helpers & types                                             *
@@ -18,7 +13,28 @@ const formatDate = (d: Date): string =>
     d.getDate(),
   ).padStart(2, '0')}`;
 
-const baseInput  = z.object({ question: z.string().trim().min(1) });
+
+
+async function getQuestionFromTaskId(ctx: Context, taskId: string): Promise<string> {
+  const task = await ctx.prisma.task.findUnique({ where: { id: taskId } });
+  if (!task) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: `Task with ID ${taskId} not found.`,
+    });
+  }
+  if (task.question === null) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: `Question for Task ID ${taskId} not found.`,
+    });
+  }
+  return task.question;
+}
+
+const baseInput  = z.object({
+  taskId: z.uuid()
+});
 const v2Input    = baseInput.extend({
   start_date: z.string().optional(),
   end_date  : z.string().optional(),
@@ -28,7 +44,6 @@ const enhancedInput  = smartInput; // same fields
 const compareInput   = baseInput.extend({
   polymarketTokenId: z.string().trim().min(1).optional(), // Changed to polymarketTokenId
   limit  : z.number().int().positive().optional(),
-  taskId : z.string(),
 });
 
 /* ------------------------------------------------------------------ *
@@ -38,14 +53,17 @@ const compareInput   = baseInput.extend({
 export const forecastRouter = router({
   /* ------------  POST /api/forecast  ------------ */
   base: procedure.input(baseInput).mutation(async ({ input, ctx }) => {
-    const { question } = input;
-    const result = await ctx.agents.forecast.process(question);
+    const { taskId } = input;
+    const question = await getQuestionFromTaskId(ctx, taskId);
+    const agent = await createAgent('forecast', ctx.config) as ForecastAgent;
+    const result = await agent.process(question);
     return { question, forecast: result.forecast };
   }),
 
   /* ----------  POST /api/forecast/v2  ----------- */
   v2: procedure.input(v2Input).mutation(async ({ input, ctx }) => {
-    const { question, start_date, end_date } = input;
+    const { taskId, start_date, end_date } = input;
+    const question = await getQuestionFromTaskId(ctx, taskId);
 
     // defaults → last 10 days
     const today = new Date();
@@ -55,7 +73,8 @@ export const forecastRouter = router({
     const startDate = start_date ?? formatDate(tenDaysAgo);
     const endDate_  = end_date   ?? formatDate(today);
 
-    const result = await ctx.agents.forecast.process(question, {
+    const agent = await createAgent('forecast', ctx.config) as ForecastAgent;
+    const result = await agent.process(question, {
       useNews: true,
       startDate,
       endDate: endDate_,
@@ -70,7 +89,10 @@ export const forecastRouter = router({
 
   /* ----------  POST /api/forecast/smart --------- */
   smart: procedure.input(smartInput).mutation(async ({ input, ctx }) => {
-    const agent = ctx.agents.smart_forecast;
+    const { taskId } = input;
+    const question = await getQuestionFromTaskId(ctx, taskId);
+
+    const agent = await createAgent('smart_forecast', ctx.config) as SmartForecastAgent;
     if (!agent)
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
@@ -78,10 +100,10 @@ export const forecastRouter = router({
       });
 
     const today = input.today ?? formatDate(new Date());
-    const result = await agent.process(input.question, { today });
+    const result = await agent.process(question, { today });
 
     return {
-      question: input.question,
+      question: question,
       forecast: result.forecast,
       search_query: result.query,
       search_result: { results: result.articles ?? [] },
@@ -90,7 +112,10 @@ export const forecastRouter = router({
 
   /* -------  POST /api/forecast/enhanced -------- */
   enhanced: procedure.input(enhancedInput).mutation(async ({ input, ctx }) => {
-    const agent = ctx.agents.enhanced_smart_forecast;
+    const { taskId } = input;
+    const question = await getQuestionFromTaskId(ctx, taskId);
+
+    const agent = await createAgent('enhanced_smart_forecast', ctx.config) as EnhancedSmartForecastAgent;
     if (!agent)
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
@@ -98,10 +123,10 @@ export const forecastRouter = router({
       });
 
     const today = input.today ?? formatDate(new Date());
-    const result = await agent.process(input.question, { today });
+    const result = await agent.process(question, { today });
 
     return {
-      question: input.question,
+      question: question,
       forecast: result.forecast,
       rounds_used: result.rounds_used,
       max_rounds: result.max_rounds,
@@ -112,10 +137,12 @@ export const forecastRouter = router({
 
   /* --------  POST /api/forecast/compare -------- */
   compare: procedure.input(compareInput).mutation(async ({ input, ctx }) => {
-    const { question, polymarketTokenId, limit, taskId } = input;
+    const { polymarketTokenId, limit, taskId } = input;
+
+    const question = await getQuestionFromTaskId(ctx, taskId);
 
     let history: TimeSeriesPoint[]
-    /* 1. Pull price history */
+    /* 2. Pull price history */
     if (polymarketTokenId){
       const histResp = await fetchPolymarketPricesHistory({ market: polymarketTokenId });
       if (!histResp?.success || !histResp.data)
@@ -139,7 +166,8 @@ export const forecastRouter = router({
       const startDate = formatDate(new Date(histDate.getTime() - 30 * 24 * 60 * 60 * 1000));
 
       try {
-          const r = await ctx.agents.forecast.process(question, {
+          const agent = await createAgent('forecast', ctx.config) as ForecastAgent;
+          const r = await agent.process(question, {
             useNews: true,
             startDate,
             endDate,
@@ -148,24 +176,20 @@ export const forecastRouter = router({
           // Persist the forecast and its articles
           const createdForecast = await ctx.prisma.forecast.create({
             data: {
-              question: question,
-              polymarketTokenId: polymarketTokenId,
-              limit: limit,
-              forecastResult: r.forecast,
-              historicalTimestamp: point.timestamp,
-              historicalPrice: point.price,
-              forecastParams: { startDate, endDate }, // Store as JSON
+              prediction: JSON.parse(r.forecast).yes, // Parse JSON string and extract 'yes' value
+              timestamp: new Date(point.timestamp * 1000), // Use the historical point's timestamp for the forecast
+              reasoningTrace: { forecastParams: { startDate, endDate } }, // Store as JSON
               taskId: taskId, // Link to the provided taskId
-              articles: {
+              usedData: {
                 create: r.articles?.map((article: any) => ({ // TODD: Explicitly type article as Article from agent output
-                  title: article.title,
-                  date: article.date ? new Date(article.date) : null,
-                  url: article.url || '',
-                  text: article.description || '', // Map description to text
-                  sourceDomain: article.source_name || '', // Map source_name to sourceDomain
-                  source: article.source || '',
-                  content: article.content || '', // Map content to content
-                  score: article.score,
+                  dataItem: {
+                    create: {
+                      title: article.title,
+                      url: article.url || '',
+                      source: article.source_name || '', // Map source_name to source
+                    },
+                  },
+                  relevanceScore: article.score,
                 })) || [],
               },
             },
@@ -201,7 +225,7 @@ export const forecastRouter = router({
     .query(async ({ input, ctx }) => {
       return ctx.prisma.forecast.findMany({
         where: { taskId: input.taskId },
-        include: { articles: true }, // Include related articles
+        include: { usedData: true }, // Include related articles
         orderBy: { createdAt: 'desc' },
       });
     }),

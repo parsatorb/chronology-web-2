@@ -209,7 +209,7 @@ Provide your answer in the following format:
   override async process(
     question: string,
     options: ProcessOptions = {}
-  ): Promise<{ forecast: string; articles: Article[] | null; question: string; query: string }> {
+  ): Promise<{ forecast: string; articles: Article[] | null; question: string; query?: string }> {
     console.log(`Processing smart forecast question: ${question}`);
     this.articleDatabase.clear();
     this.nextArticleId = 1;

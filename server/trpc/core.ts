@@ -1,11 +1,11 @@
 import { initTRPC } from '@trpc/server';
 import superjson from 'superjson';
-import { BaseAgent } from '@server/agent'
 import { PrismaClient } from 'generated/prisma';
+import { AppConfig } from '@server/config/default';
 
 export interface Context {
   /** expose your agents everywhere */
-  agents: Record<string, BaseAgent>;
+  config: AppConfig;
   prisma: PrismaClient;
 }
 

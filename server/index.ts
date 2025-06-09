@@ -11,11 +11,7 @@ dotenv.config();
 
 import * as trpcExpress from '@trpc/server/adapters/express';
 import { applyWSSHandler } from '@trpc/server/adapters/ws';
-
-import { createLLMProvider } from './llm';
-import { createTools } from './tools';
 import config from './config/default';
-import { BaseAgent, createAgent } from './agent';
 
 import { appRouter, buildRestRouter } from './api';
 import { Context } from './trpc/core';
@@ -24,29 +20,7 @@ import prisma from './db';
 
 
 export async function createContext(): Promise<Context> {
-  /* ───────────────── init agents & tools ───── */
-  const llmConfig    = config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, "defaultProvider">];
-  const llmProvider  = await createLLMProvider(config.llm.defaultProvider, llmConfig);
-
-  const unifiedTools = { ...config.tools };
-  if (unifiedTools.news_ranker) {
-    unifiedTools.news_ranker = { ...unifiedTools.news_ranker, llmType: config.llm.defaultProvider, llmConfig };
-  }
-  const tools = await createTools(unifiedTools);
-
-  const agents: Record<string, BaseAgent> = {
-    forecast: await createAgent('forecast', config, llmProvider, tools),
-    smart_forecast: await createAgent('smart_forecast', config, llmProvider, tools),
-    enhanced_smart_forecast: await createAgent(
-      'enhanced_smart_forecast',
-      config,
-      // { ...config.agent.common, config.agent.common.maxRounds: 10, temperature: 0.3, max_tokens: 500 },
-      llmProvider,
-      tools,
-    ),
-  };
-
-  return { agents, prisma };
+  return { config, prisma };
 }
 
 async function main() {

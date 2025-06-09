@@ -4,8 +4,9 @@ import { BaseAgent } from './base';
 import { ForecastAgent } from './forecast';
 import { SmartForecastAgent } from './smartForecast';
 import { EnhancedSmartForecastAgent } from './enhancedSmartForecast';
-import { AgentConfig, AppConfig } from '@server/config/default';
-import { BaseLLMProvider } from '@server/llm/base';
+import { AppConfig } from '@server/config/default';
+import { createLLMProvider } from '@server/llm';
+import { createTools } from '@server/tools';
 
 export type AgentType =
   | 'base'
@@ -30,10 +31,19 @@ const agentRegistry: Record<AgentType, typeof BaseAgent> = {
  */
 export async function createAgent(
   agentType: AgentType,
-  config: AppConfig,
-  llmProvider: BaseLLMProvider,
-  tools: any = {}
+  config: AppConfig
 ): Promise<BaseAgent> {
+
+    /* ───────────────── init agents & tools ───── */
+  const llmConfig    = config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, "defaultProvider">];
+  const llmProvider  = await createLLMProvider(config.llm.defaultProvider, llmConfig);
+
+  const unifiedTools = { ...config.tools };
+  if (unifiedTools.news_ranker) {
+    unifiedTools.news_ranker = { ...unifiedTools.news_ranker, llmType: config.llm.defaultProvider, llmConfig };
+  }
+  const tools = await createTools(unifiedTools);
+
   const AgentClass = agentRegistry[agentType];
 
   if (!AgentClass) {

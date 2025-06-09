@@ -6,7 +6,7 @@ import { AppConfig } from '@server/config/default';
 import { ProcessOptions } from './forecast';
 import BaseTool from '@server/tools/base';
 
-interface Decision {
+export interface Decision {
   round: number;
   action: string;
   reasoning: string;
@@ -224,7 +224,7 @@ What action would you like to take next?`;
   override async process(
       question: string,
       options: ProcessOptions = {}
-  ): Promise<any> {
+  ) {
     this.currentRound = 0;
     this.articleDatabase.clear();
     this.nextArticleId = 1;
