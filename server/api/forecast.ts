@@ -35,12 +35,16 @@ async function getQuestionFromTaskId(ctx: Context, taskId: string): Promise<stri
 const baseInput  = z.object({
   taskId: z.uuid()
 });
-const v2Input    = baseInput.extend({
+const v2Input = baseInput.extend({
   start_date: z.string().optional(),
   end_date  : z.string().optional(),
 });
-const smartInput     = baseInput.extend({ today: z.string().optional() });
-const enhancedInput  = smartInput; // same fields
+const smartInput     = v2Input; // same fields
+const enhancedInput  = v2Input.extend({
+  maxRounds: z.number().int().positive().optional(),
+  temperature: z.number().optional(),
+  max_tokens: z.number().int().positive().optional(),
+});
 const compareInput   = baseInput.extend({
   polymarketTokenId: z.string().trim().min(1).optional(), // Changed to polymarketTokenId
   limit  : z.number().int().positive().optional(),
@@ -90,7 +94,7 @@ export const forecastRouter = router({
 
   /* ----------  POST /api/forecast/smart --------- */
   smart: procedure.input(smartInput).mutation(async ({ input, ctx }) => {
-    const { taskId } = input;
+    const { taskId, start_date, end_date } = input;
     const question = await getQuestionFromTaskId(ctx, taskId);
 
     const agent = await createAgent('smart_forecast', ctx.config) as SmartForecastAgent;
@@ -100,8 +104,10 @@ export const forecastRouter = router({
         message: 'Smart forecast agent is not available',
       });
 
-    const today = input.today ?? formatDate(new Date());
-    const result = await agent.process(question, { today });
+    const result = await agent.process(question, {
+      startDate: start_date,
+      endDate: end_date,
+    });
 
     return {
       question: question,
@@ -113,18 +119,25 @@ export const forecastRouter = router({
 
   /* -------  POST /api/forecast/enhanced -------- */
   enhanced: procedure.input(enhancedInput).mutation(async ({ input, ctx }) => {
-    const { taskId } = input;
+    const { taskId, start_date, end_date, maxRounds, temperature, max_tokens } = input;
     const question = await getQuestionFromTaskId(ctx, taskId);
 
-    const agent = await createAgent('enhanced_smart_forecast', ctx.config) as EnhancedSmartForecastAgent;
+    const agent = await createAgent('enhanced_smart_forecast', {
+      ...ctx.config,
+      maxRounds,
+      temperature,
+      max_tokens,
+    }) as EnhancedSmartForecastAgent; // TODO: these shouldn't be patched in here, rather accodomated as other configs
     if (!agent)
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
         message: 'Enhanced smart forecast agent is not available',
       });
 
-    const today = input.today ?? formatDate(new Date());
-    const result = await agent.process(question, { today });
+    const result = await agent.process(question, {
+      startDate: start_date,
+      endDate: end_date,
+    });
 
     return {
       question: question,

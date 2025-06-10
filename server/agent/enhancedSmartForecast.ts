@@ -66,16 +66,58 @@ export class EnhancedSmartForecastAgent extends SmartForecastAgent {
     options: Record<string, any> = {}
   ): { systemPrompt: string; userPrompt: string } {
     const date = options.today ? new Date(options.today) : new Date();
-    const dt = this.formatDateYYYYMMDD(date);
-    const t = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(
-      2,
-      '0'
-    )}:${String(date.getSeconds()).padStart(2, '0')}`;
+    const formattedCurrentDate = this.formatDateYYYYMMDD(date);
+    // Format time with leading zeros for hours, minutes, and seconds
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    const formattedCurrentDateTime = `${formattedCurrentDate} ${hours}:${minutes}:${seconds}`;
 
-    const systemPrompt = `You are an expert forecasting agent that can gather information before making predictions. You have ${this.maxRounds - (options.round || 0)} rounds remaining.
-... [prompt content remains unchanged for brevity] ...
-TODAY'S DATE AND TIME IS: ${dt} ${t}
-...`;
+    const systemPrompt = `You are an expert forecasting agent that can gather information before making predictions. You have ${this.maxRounds - options.round} rounds remaining.
+You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When making final forecast, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: {"Yes": X, "No": Y} (X+Y=100).
+
+TODAY'S DATE AND TIME IS: ${formattedCurrentDateTime}
+
+IMPORTANT: Always consider the current date when making forecasts. For questions about future events, assess how much time remains until the event date. For questions about past events, consider how much time has passed since the event.
+
+Available actions:
+1. QUERY_NEWS: Search for news articles with a new query
+2. QUERY_WIKIPEDIA: Search Wikipedia for information on a specific topic
+3. EXPAND_ARTICLES: Use full text content from specific articles (by their IDs) for detailed analysis. This includes Wikipedia articles.
+4. MAKE_FORECAST: Make the final forecast prediction
+
+You must choose one action per round. If you're on the final round, you MUST choose MAKE_FORECAST.
+
+Respond with a JSON object in this format (replace the example values with your own):
+{
+  "action": "QUERY_NEWS" | "QUERY_WIKIPEDIA" | "EXPAND_ARTICLES" | "MAKE_FORECAST",
+  "reasoning": "Brief explanation of why you chose this action",
+  "parameters": {
+    // For QUERY_NEWS: { 
+    //   "query": "search terms",
+    //   "start_date": "YYYY-MM-DD", // You SHOULD set this date range parameter
+    //   "end_date": "YYYY-MM-DD"    // You SHOULD set this date range parameter
+    // }
+    // For QUERY_WIKIPEDIA: {
+    //   "query": "search terms",
+    //   "limit": 1  // Optional: number of results to return (default: 1)
+    // }
+    // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", "W1", ...] }
+    // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
+  }
+}
+
+When setting date ranges for QUERY_NEWS:
+- YOU MUST ALWAYS set both start_date and end_date parameters yourself - DO NOT rely on defaults
+- The end_date must not be after today's date (${formattedCurrentDate})
+- Choose date ranges based on the forecasting question's time context
+- For rapidly evolving events (e.g., breaking news, ongoing crises), use very tight ranges (1 to 2 weeks)
+- For standard recent events, use a moderate range (e.g., 2 weeks to 1 month)
+- For events with limited news coverage, use broader ranges (1 to 3 months or more)
+- For historical trends or long-term forecasts, use a wider range (3 to 6 months)
+- For questions about specific events, focus on dates surrounding those events
+- When articles present contradictory information, prefer more recent articles
+`;
 
     const historyText = (options.decisionHistory || [])
       .map((d: Decision) => {
@@ -116,13 +158,16 @@ What action would you like to take next?`;
       decisionHistory: history
     });
 
+    console.log("question is: ", question)
+
     try {
       const response = await this.llmProvider!.generateCompletion(systemPrompt, userPrompt, {
         temperature: this.config.temperature as number,
         max_tokens: this.config.max_tokens as number
       });
+      console.log(response)
       const json = JSON.parse(response.match(/\{[\s\S]*\}/)?.[0] || '{}');
-
+      console.log(json)
       if (round >= this.maxRounds && json.action !== 'MAKE_FORECAST') {
         return { action: 'MAKE_FORECAST', reasoning: 'Final round', parameters: {}, round };
       }
@@ -239,6 +284,7 @@ What action would you like to take next?`;
     while (this.currentRound < this.maxRounds) {
       this.currentRound++;
       const action = await this.chooseNextAction(question, allArticles, this.currentRound, decisionHistory);
+      console.log(action)
       decisionHistory.push(action);
 
       switch (action.action) {
