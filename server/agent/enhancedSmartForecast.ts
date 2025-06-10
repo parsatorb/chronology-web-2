@@ -158,16 +158,12 @@ What action would you like to take next?`;
       decisionHistory: history
     });
 
-    console.log("question is: ", question)
-
     try {
       const response = await this.llmProvider!.generateCompletion(systemPrompt, userPrompt, {
         temperature: this.config.temperature as number,
         max_tokens: this.config.max_tokens as number
       });
-      console.log(response)
       const json = JSON.parse(response.match(/\{[\s\S]*\}/)?.[0] || '{}');
-      console.log(json)
       if (round >= this.maxRounds && json.action !== 'MAKE_FORECAST') {
         return { action: 'MAKE_FORECAST', reasoning: 'Final round', parameters: {}, round };
       }
@@ -284,7 +280,6 @@ What action would you like to take next?`;
     while (this.currentRound < this.maxRounds) {
       this.currentRound++;
       const action = await this.chooseNextAction(question, allArticles, this.currentRound, decisionHistory);
-      console.log(action)
       decisionHistory.push(action);
 
       switch (action.action) {
