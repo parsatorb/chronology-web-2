@@ -105,7 +105,7 @@ Respond with a JSON object in this format (replace the example values with your 
     // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", "W1", ...] }
     // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
   },
-  "step-by-step reasoning": ["...", "...", ...] // Optional. Recommended for making final forecast. Explain your thought process for this action.
+  "step_reasoning": ["...", "...", ...] // Optional. Recommended for making final forecast. Explain your step-by-step thought process for this action.
 }
 
 When setting date ranges for QUERY_NEWS:
