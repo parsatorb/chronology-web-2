@@ -46,7 +46,7 @@ export class ForecastAgent extends BaseAgent {
     tools: Record<string, BaseTool> = {},
     llmProvider: BaseLLMProvider,
   ) {
-    super(config, tools, llmProvider, );
+    super(config, tools, llmProvider,);
   }
 
   /**
@@ -182,9 +182,8 @@ export class ForecastAgent extends BaseAgent {
         })
         .join('\n');
 
-      userPrompt = `You should output the probability of "Yes" and "No" as percentages summing to 100%. Below are the top ${
-        articles.length
-      } relevant news article fragments retrieved for the question, which may or may not assist you in making a forecast.
+      userPrompt = `You should output the probability of "Yes" and "No" as percentages summing to 100%. Below are the top ${articles.length
+        } relevant news article fragments retrieved for the question, which may or may not assist you in making a forecast.
 ${snippets}
 
 Question: ${question}

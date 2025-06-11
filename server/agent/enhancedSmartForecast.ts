@@ -104,7 +104,8 @@ Respond with a JSON object in this format (replace the example values with your 
     // }
     // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", "W1", ...] }
     // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
-  }
+  },
+  "step-by-step reasoning": ["...", "...", ...] // Optional. Recommended for making final forecast. Explain your thought process for this action.
 }
 
 When setting date ranges for QUERY_NEWS:
@@ -158,11 +159,15 @@ What action would you like to take next?`;
       decisionHistory: history
     });
 
+    console.log(`-----------------\nPrompt for round ${round}:\n${userPrompt}`);
+
     try {
       const response = await this.llmProvider!.generateCompletion(systemPrompt, userPrompt, {
         temperature: this.config.temperature as number,
         max_tokens: this.config.max_tokens as number
       });
+      console.log(`-----------------\nResponse for round ${round}:`, response);
+      console.log(`-----------------`);
       const json = JSON.parse(response.match(/\{[\s\S]*\}/)?.[0] || '{}');
       if (round >= this.maxRounds && json.action !== 'MAKE_FORECAST') {
         return { action: 'MAKE_FORECAST', reasoning: 'Final round', parameters: {}, round };
@@ -251,7 +256,7 @@ What action would you like to take next?`;
     if (action?.parameters?.Yes !== undefined && action?.parameters?.No !== undefined) {
       return {
         reasoning: action.reasoning,
-        forecast: {"Yes": action.parameters.Yes, "No": action.parameters.No}
+        forecast: { "Yes": action.parameters.Yes, "No": action.parameters.No }
       };
     }
 
@@ -263,8 +268,8 @@ What action would you like to take next?`;
   }
 
   override async process(
-      question: string,
-      options: ProcessOptions = {}
+    question: string,
+    options: ProcessOptions = {}
   ) {
     this.currentRound = 0;
     this.articleDatabase.clear();

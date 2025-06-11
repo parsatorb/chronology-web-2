@@ -129,7 +129,7 @@ async function handleSmartForecastNews({ rawInput, forecastCaller, taskCaller }:
     if (result.search_result && result.search_result.results.length > 0) {
       console.log('\nRelevant articles:');
       result.search_result.results.forEach((article: any, index: number) => {
-        console.log(`${index + 1}. ${article.title} - ${article.url}`);
+        console.log(`${index + 1}. ${article.title} - ${article.url} - Relevance: ${article.relevance}`);
       });
     } else {
       console.log('\nNo relevant articles found.');
@@ -214,7 +214,8 @@ async function handleEnhancedSmartForecastNews({ rawInput, forecastCaller, taskC
     if (result.search_result && result.search_result.results.length > 0) {
       console.log('\nRelevant articles:');
       result.search_result.results.forEach((article: any, index: number) => {
-        console.log(`${index + 1}. ${article.title} - ${article.url}`);
+        const expandedFlag = article.expanded ? ' - [EXPANDED]' : '';
+        console.log(`${index + 1}. ${article.title} - ${article.url} - Relevance: ${article.relevance_score} ${expandedFlag}`);
       });
     } else {
       console.log('\nNo relevant articles found.');
@@ -233,7 +234,7 @@ async function handleEnhancedSmartForecastNews({ rawInput, forecastCaller, taskC
  * @param {string} params.rawInput - The raw input without the command prefix
  * @param {any} params.newsRankerTool - The initialized NewsRankerTool
  */
-async function handleRankNews({ rawInput, newsRankerTool }: { rawInput: string, newsRankerTool: NewsRankerTool}) {
+async function handleRankNews({ rawInput, newsRankerTool }: { rawInput: string, newsRankerTool: NewsRankerTool }) {
   // Check for top_k parameter
   let topK = 10; // Default value
   const topKMatch = rawInput.match(/--top_k\s+(\d+)/);
@@ -329,7 +330,7 @@ async function handleForecast({ question, forecastCaller, taskCaller }: { questi
  * @param {string} params.rawInput - The raw input without the command prefix
  * @param {any} params.wikipediaTool - The initialized WikipediaTool
   */
-async function handleWikipedia({ rawInput, wikipediaTool }: { rawInput: string, wikipediaTool: WikipediaTool}) {
+async function handleWikipedia({ rawInput, wikipediaTool }: { rawInput: string, wikipediaTool: WikipediaTool }) {
   // Check for limit parameter
   let limit = 1; // Default value
   const limitMatch = rawInput.match(/--limit\s+(\d+)/);
