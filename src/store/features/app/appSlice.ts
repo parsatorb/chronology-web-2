@@ -1,8 +1,9 @@
-import { createSlice } from '@reduxjs/toolkit'
+import { createSlice, PayloadAction } from '@reduxjs/toolkit'
+import { Theme } from '@/themes/types'
 
 interface AppState {
   testMode: boolean
-  theme: 'light' | 'dark'
+  theme: Theme
 }
 
 const initialState: AppState = {
@@ -17,11 +18,11 @@ const appSlice = createSlice({
     toggleTestMode: (state) => {
       state.testMode = !state.testMode
     },
-    toggleTheme: (state) => {
-      state.theme = state.theme === 'light' ? 'dark' : 'light'
+    setTheme: (state, action: PayloadAction<Theme>) => {
+      state.theme = action.payload
     },
   },
 })
 
-export const { toggleTestMode, toggleTheme } = appSlice.actions
+export const { toggleTestMode, setTheme } = appSlice.actions
 export default appSlice.reducer

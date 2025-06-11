@@ -5,8 +5,9 @@ export function ThemeHandler() {
   const theme = useAppSelector((state) => state.app.theme);
 
   useEffect(() => {
-    document.documentElement.classList.remove('light', 'dark');
-    document.documentElement.classList.add(theme);
+      // Also update the class on the html element for tailwind
+      document.documentElement.classList.remove('light', 'dark', 'black', 'white');
+      document.documentElement.classList.add(theme);
   }, [theme]);
 
   return null; // This component doesn't render anything visible

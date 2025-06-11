@@ -1,0 +1,27 @@
+@layer base {
+  .dark {
+    --background: 217 44% 23%; /* #213555 */
+    --foreground: 30 50% 94%; /* #F5EFE7 */
+    --card: 217 44% 23%; /* #213555 */
+    --card-foreground: 30 50% 94%; /* #F5EFE7 */
+    --popover: 217 44% 23%; /* #213555 */
+    --popover-foreground: 30 50% 94%; /* #F5EFE7 */
+    --primary: 27 29% 78%; /* #D8C4B6 */
+    --primary-50: 27 29% 90%; /* Lighter primary variant */
+    --primary-200: 27 29% 60%; /* Another lighter primary variant */
+    --primary-foreground: 217 44% 23%; /* #213555 */
+    --secondary: 215 34% 35%; /* #3E5879 */
+    --secondary-50: 215 34% 90%; /* Lighter secondary variant */
+    --secondary-200: 215 34% 60%; /* Another lighter secondary variant */
+    --secondary-foreground: 30 50% 94%; /* #F5EFE7 */
+    --muted: 215 34% 35%; /* #3E5879 */
+    --muted-foreground: 27 29% 78%; /* #D8C4B6 */
+    --accent: 215 34% 35%; /* #3E5879 */
+    --accent-foreground: 30 50% 94%; /* #F5EFE7 */
+    --destructive: 0 62.8% 30.6%; /* Keep original for destructive */
+    --destructive-foreground: 210 40% 98%; /* Keep original for destructive */
+    --border: 215 34% 35%; /* #3E5879 */
+    --input: 215 34% 35%; /* #3E5879 */
+    --ring: 27 29% 78%; /* #D8C4B6 */
+  }
+}

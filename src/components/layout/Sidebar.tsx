@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronRight, Plus, MoreHorizontal, Trash2, Sun, Moon } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus, MoreHorizontal, Trash2, Sun, Moon, Check } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/hooks/redux' // Keep for appSlice
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,17 +8,20 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { toggleTestMode, toggleTheme } from '@/store/features/app/appSlice'
+import { toggleTestMode, setTheme } from '@/store/features/app/appSlice'
 import { selectTask } from '@/store/features/tasks/tasksSlice'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
-import { useTRPC } from '@/utils/trpc'; 
-import { RouterOutputs } from '@/shared/types/Router.types'; 
+import { useTRPC } from '@/utils/trpc';
+import { RouterOutputs } from '@/shared/types/Router.types';
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { Theme } from '@/themes/types';
 
 interface SidebarProps {
   open: boolean
@@ -67,15 +70,17 @@ export function Sidebar({ open }: SidebarProps) {
   }
 
   const handleDeleteTask = (taskId: string) => {
-    deleteTask(taskId);
+    deleteTask({ taskId });
   }
 
   const handleSelectTask = (taskId: string) => {
     dispatch(selectTask(taskId))
   }
 
-  const handleToggleTheme = () => {
-    dispatch(toggleTheme())
+  const availableThemes: Theme[] = ['light', 'dark', 'black', 'white'];
+
+  const handleSetTheme = (theme: Theme) => {
+    dispatch(setTheme(theme))
   }
 
   // Automatically select the first task if none is selected and tasks are loaded
@@ -177,17 +182,31 @@ export function Sidebar({ open }: SidebarProps) {
           </label>
         </div>
       </div>
-      {/* Light Mode Toggle */}
+      {/* Theme Selector */}
       <div className="mt-auto flex items-center justify-between pt-4">
-        <span className="font-semibold">Light Mode</span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6"
-          onClick={handleToggleTheme}
-        >
-          {theme === 'light' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
+        <span className="font-semibold">Theme</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-6 w-6">
+              {theme === 'light' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Select Theme</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {availableThemes.map((availableTheme) => (
+              <DropdownMenuItem
+                key={availableTheme}
+                onClick={() => handleSetTheme(availableTheme)}
+              >
+                <div className="flex items-center">
+                  {theme === availableTheme && <Check className="mr-2 h-4 w-4" />}
+                  <span>{availableTheme.charAt(0).toUpperCase() + availableTheme.slice(1)}</span>
+                </div>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   )
