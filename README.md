@@ -2,11 +2,11 @@
 
 [![Tests](../../actions/workflows/test.yml/badge.svg)](../../actions/workflows/test.yml)
 
-A Vue 3 application with an LLM agent server for forecasting and news analysis.
+A React application with an LLM agent server for forecasting and news analysis.
 
 ## Features
 
-- **Vue 3 Frontend**: Modern, responsive dashboard for visualizing forecasts and news
+- **React Frontend**: Modern, responsive dashboard for visualizing forecasts and news
 - **LLM Agent Server**: Backend server with modular architecture for LLM-powered agents
 - **Multiple LLM Providers**: Support for OpenAI and Anthropic LLM providers
 - **News Search and Ranking**: Search and rank news articles by relevance to a question
@@ -18,7 +18,7 @@ For more detailed information about the server, see the [Server README](server/R
 
 ## Recommended IDE Setup
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+[VSCode](https://code.visualstudio.com/)
 
 ## Customize configuration
 
@@ -28,6 +28,10 @@ See [Vite Configuration Reference](https://vitejs.dev/config/).
 
 ```sh
 npm install
+cp .env.sample .env # then configure as required
+`npx prisma format`
+`npx prisma db push`
+`npx prisma generate client`
 ```
 
 ### Compile and Hot-Reload for Development
