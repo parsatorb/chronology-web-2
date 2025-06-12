@@ -13,7 +13,7 @@ import { RouterOutputs } from '@/shared/types/Router.types';
 import { format } from 'date-fns'
 
 type ForecastResponse = RouterOutputs["forecast"]["getByTaskId"]
-type Articles = ForecastResponse[number]["articles"][number]
+type Articles = ForecastResponse[number]["usedData"][number]
 
 interface ChartDataPoint {
   date: string
@@ -28,47 +28,19 @@ interface ForecastChartProps {
   error?: any; // Optional: to show an error state if TaskView wants to pass it
 }
 
-// Helper to parse "Yes: XX%, No: YY%" string to a number (assuming Yes percentage)
-const parseForecastString = (forecastStr: string): number | undefined => {
-  if (!forecastStr || typeof forecastStr !== 'string') return undefined;
-  const match = forecastStr.match(/Yes: (\d+(\.\d+)?)%/);
-  if (match && match[1]) {
-    return parseFloat(match[1]) / 100;
-  }
-  const directMatch = forecastStr.match(/(\d+(\.\d+)?)/);
-  if (directMatch && directMatch[1]) {
-    // Check if it's already a decimal (0-1) or a percentage (1-100)
-    const val = parseFloat(directMatch[1]);
-    if (val >= 0 && val <= 1) return val;
-    if (val > 1 && val <= 100) return val / 100;
-  }
-  
-  const numericValue = parseFloat(forecastStr);
-  if (!isNaN(numericValue) && numericValue >= 0 && numericValue <= 1) {
-    return numericValue;
-  }
-  if (!isNaN(numericValue) && numericValue > 1 && numericValue <=100) {
-    return numericValue / 100;
-  }
-
-  console.warn(`Could not parse forecast string: "${forecastStr}"`);
-  return undefined;
-};
-
 export function ForecastChart({ data: forecastData, isLoading, error }: ForecastChartProps) {
 
   const parseForecastResponseToChartData = (response: ForecastResponse | null | undefined): ChartDataPoint[] => {
     if (!response || response.length === 0) {
       return []
     }
-
     return response.map((point) => {
-      const forecastValue = parseForecastString(point.forecastResult)
+      const forecastValue = point.prediction
       return {
-        date: format(new Date(point.historicalTimestamp ?? 0 * 1000), 'MMM dd, yyyy'), // TODO, this should never be null
+        date: format(new Date(point.timestamp ?? 0 * 1000), 'MMM dd, yyyy'), // TODO, this should never be null
         forecastValue: forecastValue ?? undefined,
-        historicalPrice: point.historicalPrice ?? undefined,
-        articles: point.articles ?? undefined, // Populate articles
+        historicalPrice: undefined, // TODO, add this back in,
+        articles: point.usedData ?? undefined, // Populate articles
       }
     }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }
@@ -84,7 +56,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
       // Update hovered articles
       if (pointData.articles && pointData.articles.length > 0) {
         const sortedArticles = [...pointData.articles]
-          .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+          .sort((a, b) => (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0))
           .slice(0, 5);
         
         if (JSON.stringify(hoveredArticles) !== JSON.stringify(sortedArticles)) {
@@ -223,20 +195,20 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
           </h4>
           <ul className="space-y-2">
             {hoveredArticles.map((article, index) => (
-              <li key={article.id || article.url || index} className="text-sm">
+              <li key={article.dataItemId || index} className="text-sm">
                 <a 
-                  href={article.url} 
+                  href={'#'} // todo, send article data so that this works article.url
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="text-primary hover:underline break-words"
                 >
-                  {article.title || 'Untitled Article'}
+                  {'Article Title goes here'}
                 </a>
-                {(article.score !== undefined && article.score !== null) && (
-                  <span className="ml-2 text-xs text-muted-foreground">(Score: {article.score.toFixed(2)})</span>
+                {(article.relevanceScore !== undefined && article.relevanceScore !== null) && (
+                  <span className="ml-2 text-xs text-muted-foreground">(Score: {article.relevanceScore.toFixed(2)})</span>
                 )}
-                {article.source && (
-                  <span className="ml-2 text-xs text-muted-foreground">[{article.source}]</span>
+                {( // Article Source here
+                  <span className="ml-2 text-xs text-muted-foreground">[{article.dataItemId}]</span>
                 )}
               </li>
             ))}

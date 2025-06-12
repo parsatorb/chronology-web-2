@@ -6,3 +6,6 @@ You define the data model in `prisma/schema.prisma` and it saves the db under `p
 1. `npx prisma format` (format the schema file)
 2. `npx prisma db push` (apply changes to db)
 3. `npx prisma generate client`
+
+If running for the first time, seed the db with 
+- `npm run prisma:seed`

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useAppSelector } from '@/hooks/redux';
 
 export function ThemeHandler() {
-  const theme = useAppSelector((state) => state.app.theme);
+  const theme = useAppSelector((state) => state.ui.theme);
 
   useEffect(() => {
       // Also update the class on the html element for tailwind

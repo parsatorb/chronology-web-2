@@ -26,6 +26,8 @@ See [Vite Configuration Reference](https://vitejs.dev/config/).
 
 ## Project Setup
 
+- Ensure you have node version `v22.14.0` installed. I recommend using `nvm`
+
 ```sh
 npm install
 cp .env.sample .env # then configure as required

@@ -10,15 +10,15 @@ import { RouterOutputs } from '@/shared/types/Router.types';
 
 interface TaskViewProps {
   task: RouterOutputs["tasks"]["getAll"][number]
-  market: PolymarketMarket | null
+  market?: PolymarketMarket | null
 }
 
-export function TaskView({ task, market }: TaskViewProps) { // Updated props
+export function TaskView({ task, market }: TaskViewProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
 
-  const testMode = useAppSelector((state) => state.app.testMode)
+  const testMode = useAppSelector((state) => state.ui.testMode)
   const [tokenId, setTokenId] = useState<string>("")
   const [limit, setLimit] = useState<number>(30)
   const [query, setQuery] = useState<string>("");
@@ -50,6 +50,12 @@ export function TaskView({ task, market }: TaskViewProps) { // Updated props
     }
   }, [market]);
 
+  useEffect(()=> {
+    if (tokenId && (query !== market?.question)){
+      setTokenId("");
+    }
+  }, [query])
+
   const handleSubmit = async () => {
     if (!query.trim()) {
       // Basic validation
@@ -74,7 +80,6 @@ export function TaskView({ task, market }: TaskViewProps) { // Updated props
 
   return (
     <div className="flex-1 min-w-0 p-4 md:p-6 rounded-lg">
-      <h1 className="text-2xl font-bold mb-6">{task.name}</h1>
 
       <div className="space-y-4 mb-6 p-4 border rounded-lg bg-card shadow">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
@@ -85,17 +90,6 @@ export function TaskView({ task, market }: TaskViewProps) { // Updated props
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Enter your forecast question"
-              disabled={hasData}
-              onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
-            />
-          </div>
-          <div>
-            <label htmlFor="task-tokenid-input" className="block text-sm font-medium mb-1 text-muted-foreground">Token ID (Optional, include for Polymarket comparison)</label>
-            <Input
-              id="task-tokenid-input"
-              value={tokenId}
-              onChange={(e) => setTokenId(e.target.value)}
-              placeholder="Enter token ID"
               disabled={hasData}
               onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
             />

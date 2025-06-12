@@ -3,6 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { router, procedure, Context } from '../trpc/core';
 import { fetchPolymarketPricesHistory, TimeSeriesPoint } from '../tools/polymarket/PriceHistories';
 import { createAgent, ForecastAgent, EnhancedSmartForecastAgent, SmartForecastAgent } from '../agent'; // Import createAgent and AgentType
+import { parseForecastString } from '@server/utils';
 
 /* ------------------------------------------------------------------ *
  *  Shared helpers & types                                             *
@@ -197,10 +198,11 @@ export const forecastRouter = router({
             endDate,
           });
 
+          parseForecastString
           // Persist the forecast and its articles
           const createdForecast = await ctx.prisma.forecast.create({
             data: {
-              prediction: JSON.parse(r.forecast).yes, // Parse JSON string and extract 'yes' value
+              prediction: parseForecastString(r.forecast) || -1, // Parse 'yes' value
               timestamp: new Date(point.timestamp * 1000), // Use the historical point's timestamp for the forecast
               reasoningTrace: { forecastParams: { startDate, endDate } }, // Store as JSON
               taskId: taskId, // Link to the provided taskId

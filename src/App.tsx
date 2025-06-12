@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Provider } from 'react-redux'
 import { store } from '@/store/store'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { Sidebar } from '@/components/sidebar/Sidebar'
 import { MainContent } from '@/components/layout/MainContent'
+import { NavigationBar } from '@/components/layout/NavigationBar'
 import { ThemeHandler } from '@/components/layout/ThemeHandler'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -74,7 +75,10 @@ function App() {
           <ThemeHandler />
           <div className="flex h-screen bg-background">
             <Sidebar open={sidebarOpen} onOpenChange={setSidebarOpen} />
-            <MainContent />
+            <div className="flex flex-col flex-1">
+              <NavigationBar sidebarOpen={sidebarOpen} onSidebarToggle={() => setSidebarOpen(!sidebarOpen)} />
+              <MainContent />
+            </div>
           </div>
         </Provider>
       </TRPCProvider>

@@ -5,9 +5,10 @@ import { router, procedure } from '@server/trpc/core';
 import initPolymarketRouter from './polymarket';
 import { forecastRouter } from './forecast';
 import { taskRouter } from './tasks';
-import { agentsRouter } from './agents'; // Import the new agentsRouter
+import { agentsRouter } from './agents';
 import express from 'express';
 import type { Router } from 'express';
+import { panelsRouter } from './panels';
 
 
 // Legacy Routes, TODO: Port to tRPC
@@ -21,9 +22,9 @@ export function buildRestRouter(): Router {
 /* ───────────────── health / meta ─────────── */
 export const appRouter = router({
   forecast: forecastRouter,
-  // telemetry: telemetryRouter,
   tasks: taskRouter,
   agents: agentsRouter,
+  panels: panelsRouter,
   health: procedure.query(async ({ ctx }) => {
     const agents = await ctx.prisma.agent.findMany({
       select: { name: true },

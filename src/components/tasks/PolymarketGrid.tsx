@@ -29,7 +29,6 @@ const PolymarketGrid: React.FC<PolymarketGridProps> = ({ onQuerySelect }) => {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Polymarket</h1>
       <div className="p-4">
         <div className="flex justify-left mb-4 space-x-2">
           <Button

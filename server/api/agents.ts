@@ -54,6 +54,12 @@ export const agentsRouter = router({
       });
       return newAgent;
     }),
+
+  getAll: procedure
+    .query(async ({ ctx }) => {
+      const agents = await ctx.prisma.agent.findMany();
+      return agents;
+    }),
 });
 
 export type AgentsRouter = typeof agentsRouter;

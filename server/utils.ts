@@ -75,3 +75,30 @@ export function sanitizeAndSortJSON(value: any): any {
 
   return value;
 }
+
+// Helper to parse "Yes: XX%, No: YY%" string to a number (assuming Yes percentage)
+export const parseForecastString = (forecastStr: string): number | undefined => {
+  if (!forecastStr || typeof forecastStr !== 'string') return undefined;
+  const match = forecastStr.match(/Yes: (\d+(\.\d+)?)%/);
+  if (match && match[1]) {
+    return parseFloat(match[1]) / 100;
+  }
+  const directMatch = forecastStr.match(/(\d+(\.\d+)?)/);
+  if (directMatch && directMatch[1]) {
+    // Check if it's already a decimal (0-1) or a percentage (1-100)
+    const val = parseFloat(directMatch[1]);
+    if (val >= 0 && val <= 1) return val;
+    if (val > 1 && val <= 100) return val / 100;
+  }
+  
+  const numericValue = parseFloat(forecastStr);
+  if (!isNaN(numericValue) && numericValue >= 0 && numericValue <= 1) {
+    return numericValue;
+  }
+  if (!isNaN(numericValue) && numericValue > 1 && numericValue <=100) {
+    return numericValue / 100;
+  }
+
+  console.warn(`Could not parse forecast string: "${forecastStr}"`);
+  return undefined;
+};

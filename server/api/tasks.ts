@@ -9,15 +9,29 @@ export const taskRouter = router({
     .input(
       z.object({
         name: z.string().min(1),
-        question: z.string().optional(), // Add question field
-        agentId: z.uuid().optional(), // Make agentId optional
+        question: z.string().optional(),
+        agentId: z.uuid().optional(),
+        panelId: z.string().optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
-      const { name, question, agentId } = input;
+      const { name, question, agentId, panelId } = input;
       let finalAgentId = agentId;
 
+      if (panelId) {
+        // Check if panel has a defaultAgentId
+        const panel = await ctx.prisma.panel.findUnique({
+          where: { id: panelId },
+          select: { defaultAgentId: true }
+        });
+        
+        if (panel?.defaultAgentId) {
+          finalAgentId = panel.defaultAgentId;
+        }
+      }
+
       if (!finalAgentId) {
+
         // If agentId is not provided, find or create an agent based on current config
         const appConfig: AppConfig = ctx.config;
         const defaultProvider = appConfig.llm.defaultProvider;
@@ -47,6 +61,17 @@ export const taskRouter = router({
               id: finalAgentId,
             },
           },
+          ...(panelId && { // Conditionally add PanelTask creation
+            panels: {
+              create: {
+                panel: {
+                  connect: {
+                    id: panelId,
+                  },
+                },
+              },
+            },
+          }),
         },
       });
       return newTask;
@@ -65,5 +90,21 @@ export const taskRouter = router({
         where: { id: input.taskId },
       });
       return { success: true };
+    }),
+
+  getById: procedure
+    .input(z.object({ taskId: z.uuid() }))
+    .query(async ({ input, ctx }) => {
+      const task = await ctx.prisma.task.findUnique({
+        where: { id: input.taskId },
+      });
+
+      if (!task) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Task not found',
+        });
+      }
+      return task;
     }),
 });
