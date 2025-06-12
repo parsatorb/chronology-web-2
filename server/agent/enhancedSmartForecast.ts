@@ -92,6 +92,7 @@ Respond with a JSON object in this format (replace the example values with your 
 {
   "action": "QUERY_NEWS" | "QUERY_WIKIPEDIA" | "EXPAND_ARTICLES" | "MAKE_FORECAST",
   "reasoning": "Brief explanation of why you chose this action",
+  "step_reasoning": ["...", "...", ...] // Optional. Recommended for making final forecast. Explain your step-by-step thought process for this action.
   "parameters": {
     // For QUERY_NEWS: { 
     //   "query": "search terms",
@@ -105,7 +106,6 @@ Respond with a JSON object in this format (replace the example values with your 
     // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", "W1", ...] }
     // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
   },
-  "step_reasoning": ["...", "...", ...] // Optional. Recommended for making final forecast. Explain your step-by-step thought process for this action.
 }
 
 When setting date ranges for QUERY_NEWS:
