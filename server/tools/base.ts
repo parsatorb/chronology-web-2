@@ -18,7 +18,7 @@ export default class BaseTool {
    * Create a new tool
    * @param config - Configuration for the tool
    */
-  constructor(config: ToolsConfig[keyof ToolsConfig] = {}) {
+  constructor(config: ToolsConfig[keyof ToolsConfig] = {} as any) {
     this.config = config;
     this.name = this.constructor.name;
     this.description = 'Base tool';

@@ -44,8 +44,14 @@ export interface NewsRankerConfig {
 export interface ToolsConfig {
   news_search: NewsSearchConfig;
   news_ranker: NewsRankerConfig;
-  wikipedia: Record<string, any>;
-  calculator: Record<string, any>;
+  wikipedia: {
+    enabled: boolean;
+    [key: string]: any;
+  };
+  calculator: {
+    enabled: boolean;
+    [key: string]: any;
+  };
 }
 
 export interface AgentCommonConfig {
@@ -111,9 +117,13 @@ const config: AppConfig = {
       llmType: process.env.DEFAULT_LLM_PROVIDER || 'anthropic',
     },
 
-    wikipedia: {},
+    wikipedia: {
+      enabled: process.env.ENABLE_WIKIPEDIA_TOOL !== "false",
+    },
 
-    calculator: {},
+    calculator: {
+      enabled: process.env.ENABLE_CALCULATOR_TOOL !== "false",
+    },
   },
 
   agent: {

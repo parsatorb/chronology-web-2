@@ -32,7 +32,7 @@ export async function createTool(toolName: string, config: Record<string, any> =
     throw new Error(`Unknown tool: ${toolName}`);
   }
 
-  const tool = new ToolClass(config);
+  const tool = new ToolClass(config as any);
   await tool.initialize();
 
   return tool;
@@ -48,7 +48,14 @@ export async function createTools(toolConfigs: ToolsConfig): Promise<Record<stri
 
   for (const [toolName, config] of Object.entries(toolConfigs)) {
     try {
-      tools[toolName] = await createTool(toolName, config);
+      // Skip creating the tool if it's explicitly disabled
+      if (config.hasOwnProperty('enabled') && config.enabled === false) {
+        console.log(`Tool ${toolName} is disabled, skipping creation`);
+        continue;
+      }
+      
+      // Type assertion to handle the specific tool config types
+      tools[toolName] = await createTool(toolName, config as Record<string, any>);
     } catch (error) {
       console.error(`Error creating tool ${toolName}:`, error);
     }

@@ -60,6 +60,58 @@ export class EnhancedSmartForecastAgent extends SmartForecastAgent {
       .join('\n\n');
   }
 
+  /**
+   * Generate the available actions list based on the tools that are available
+   */
+  getAvailableActions(): { actions: string[]; descriptions: Record<string, string>; parameterExamples: Record<string, string> } {
+    const actions: string[] = [];
+    const descriptions: Record<string, string> = {};
+    const parameterExamples: Record<string, string> = {};
+    
+    // News search is always available
+    actions.push('QUERY_NEWS');
+    descriptions['QUERY_NEWS'] = 'Search for news articles with a new query';
+    parameterExamples['QUERY_NEWS'] = `{
+      "query": "search terms",
+      "start_date": "YYYY-MM-DD", // You SHOULD set this date range parameter
+      "end_date": "YYYY-MM-DD"    // You SHOULD set this date range parameter
+    }`;
+    
+    // Wikipedia if available
+    if (this.tools.wikipedia) {
+      actions.push('QUERY_WIKIPEDIA');
+      descriptions['QUERY_WIKIPEDIA'] = 'Search Wikipedia for information on a specific topic';
+      parameterExamples['QUERY_WIKIPEDIA'] = `{
+      "query": "search terms",
+      "limit": 1  // Optional: number of results to return (default: 1)
+    }`;
+    }
+    
+    // Google search if available (for future extension)
+    if (this.tools.google_search) {
+      actions.push('QUERY_GOOGLE');
+      descriptions['QUERY_GOOGLE'] = 'Search Google for information on a specific topic';
+      parameterExamples['QUERY_GOOGLE'] = `{
+      "query": "search terms",
+      "limit": 5  // Optional: number of results to return (default: 5)
+    }`;
+    }
+    
+    // Expand articles is always available
+    actions.push('EXPAND_ARTICLES');
+    const wikiNote = this.tools.wikipedia ? ', including Wikipedia articles' : '';
+    descriptions['EXPAND_ARTICLES'] = `Use full text content from specific articles (by their IDs) for detailed analysis${wikiNote}`;
+    const wikiExample = this.tools.wikipedia ? ', "W1"' : '';
+    parameterExamples['EXPAND_ARTICLES'] = `{ "article_ids": ["A1", "A2"${wikiExample}, ...] }`;
+    
+    // Make forecast is always available
+    actions.push('MAKE_FORECAST');
+    descriptions['MAKE_FORECAST'] = 'Make the final forecast prediction';
+    parameterExamples['MAKE_FORECAST'] = `{ "Yes": 30, "No": 70 }`;
+    
+    return { actions, descriptions, parameterExamples };
+  }
+
   formatPrompt(
     question: string,
     articles: Article[] = [],
@@ -73,6 +125,22 @@ export class EnhancedSmartForecastAgent extends SmartForecastAgent {
     const seconds = String(date.getSeconds()).padStart(2, '0');
     const formattedCurrentDateTime = `${formattedCurrentDate} ${hours}:${minutes}:${seconds}`;
 
+    // Get available actions
+    const { actions, descriptions, parameterExamples } = this.getAvailableActions();
+    
+    // Generate the actions list for the prompt
+    const actionsList = actions.map((action, index) => 
+      `${index + 1}. ${action}: ${descriptions[action]}`
+    ).join('\n');
+    
+    // Generate the action options for the JSON format
+    const actionOptions = actions.map(action => `"${action}"`).join(' | ');
+    
+    // Generate the parameter examples
+    const parameterExamplesList = actions.map(action => 
+      `    // For ${action}: ${parameterExamples[action]}`
+    ).join('\n');
+
     const systemPrompt = `You are an expert forecasting agent that can gather information before making predictions. You have ${this.maxRounds - options.round} rounds remaining.
 You will NEVER refuse to answer a forecasting question by saying "I cannot predict the future", even if without 100% certainty. When making final forecast, always provide the probability of "Yes" and "No" in percentage form, ensuring they sum to 100%. Your response must strictly follow this format: {"Yes": X, "No": Y} (X+Y=100).
 
@@ -81,30 +149,17 @@ TODAY'S DATE AND TIME IS: ${formattedCurrentDateTime}
 IMPORTANT: Always consider the current date when making forecasts. For questions about future events, assess how much time remains until the event date. For questions about past events, consider how much time has passed since the event.
 
 Available actions:
-1. QUERY_NEWS: Search for news articles with a new query
-2. QUERY_WIKIPEDIA: Search Wikipedia for information on a specific topic
-3. EXPAND_ARTICLES: Use full text content from specific articles (by their IDs) for detailed analysis. This includes Wikipedia articles.
-4. MAKE_FORECAST: Make the final forecast prediction
+${actionsList}
 
 You must choose one action per round. If you're on the final round, you MUST choose MAKE_FORECAST.
 
 Respond with a JSON object in this format (replace the example values with your own):
 {
-  "action": "QUERY_NEWS" | "QUERY_WIKIPEDIA" | "EXPAND_ARTICLES" | "MAKE_FORECAST",
+  "action": ${actionOptions},
   "reasoning": "Brief explanation of why you chose this action",
   "step_reasoning": ["...", "...", ...] // Optional. Recommended for making final forecast. Explain your step-by-step thought process for this action.
   "parameters": {
-    // For QUERY_NEWS: { 
-    //   "query": "search terms",
-    //   "start_date": "YYYY-MM-DD", // You SHOULD set this date range parameter
-    //   "end_date": "YYYY-MM-DD"    // You SHOULD set this date range parameter
-    // }
-    // For QUERY_WIKIPEDIA: {
-    //   "query": "search terms",
-    //   "limit": 1  // Optional: number of results to return (default: 1)
-    // }
-    // For EXPAND_ARTICLES: { "article_ids": ["A1", "A2", "W1", ...] }
-    // For MAKE_FORECAST: { "Yes": 30, "No": 70 }
+${parameterExamplesList}
   },
 }
 
@@ -158,7 +213,10 @@ What action would you like to take next?`;
       round,
       decisionHistory: history
     });
-
+    if (round == 1) {
+      // Log the system prompt only for the first round.
+      console.log(`-----------------\nSystem prompt:\n${systemPrompt}`);
+    }
     console.log(`-----------------\nPrompt for round ${round}:\n${userPrompt}`);
 
     try {
@@ -218,27 +276,36 @@ What action would you like to take next?`;
 
   async executeQueryWikipedia(parameters: any, options: any): Promise<Article[]> {
     const { query, limit = 1 } = parameters;
-    if (!this.tools.wikipedia) return [];
+    // Check if Wikipedia tool is available
+    if (!this.tools.wikipedia) {
+      console.log('Wikipedia tool is not available or disabled');
+      return [];
+    }
 
-    const results = await this.executeTool('wikipedia', { query, limit });
-    const today = this.formatDateYYYYMMDD(options.today ? new Date(options.today) : new Date());
-    return (results.results || []).map((r: any, i: number) => {
-      const article = {
-        shortId: `W${i + 1}`,
-        title: r.title,
-        date: today,
-        content: r.extract,
-        url: r.url,
-        source: 'Wikipedia',
-        source_name: 'Wikipedia',
-        query,
-        queryNumber: this.currentRound,
-        relevance_score: 10,
-        type: 'wikipedia'
-      };
-      this.articleDatabase.set(article.shortId, article);
-      return article;
-    });
+    try {
+      const results = await this.executeTool('wikipedia', { query, limit });
+      const today = this.formatDateYYYYMMDD(options.today ? new Date(options.today) : new Date());
+      return (results.results || []).map((r: any, i: number) => {
+        const article = {
+          shortId: `W${i + 1}`,
+          title: r.title,
+          date: today,
+          content: r.extract,
+          url: r.url,
+          source: 'Wikipedia',
+          source_name: 'Wikipedia',
+          query,
+          queryNumber: this.currentRound,
+          relevance_score: 10,
+          type: 'wikipedia'
+        };
+        this.articleDatabase.set(article.shortId, article);
+        return article;
+      });
+    } catch (error) {
+      console.error('Error executing Wikipedia query:', error);
+      return [];
+    }
   }
 
   async executeExpandArticles(parameters: any): Promise<Article[]> {
@@ -267,6 +334,15 @@ What action would you like to take next?`;
     return forecast;
   }
 
+  /**
+   * Execute a Google search query (for future extension)
+   */
+  async executeQueryGoogle(parameters: any, options: any): Promise<Article[]> {
+    // This is a placeholder for future implementation
+    console.log('Google search not yet implemented');
+    return [];
+  }
+
   override async process(
     question: string,
     options: ProcessOptions = {}
@@ -293,8 +369,22 @@ What action would you like to take next?`;
           allArticles = [...allArticles, ...news];
           break;
         case 'QUERY_WIKIPEDIA':
-          const wiki = await this.executeQueryWikipedia(action.parameters, options);
-          allArticles = [...allArticles, ...wiki];
+          // Only execute if Wikipedia tool is available
+          if (this.tools.wikipedia) {
+            const wiki = await this.executeQueryWikipedia(action.parameters, options);
+            allArticles = [...allArticles, ...wiki];
+          } else {
+            console.log('Wikipedia tool is not available, skipping action');
+          }
+          break;
+        case 'QUERY_GOOGLE':
+          // For future extension - Google search tool
+          if (this.tools.google_search) {
+            const googleResults = await this.executeQueryGoogle(action.parameters, options);
+            allArticles = [...allArticles, ...googleResults];
+          } else {
+            console.log('Google search tool is not available, skipping action');
+          }
           break;
         case 'EXPAND_ARTICLES':
           const expanded = await this.executeExpandArticles(action.parameters);

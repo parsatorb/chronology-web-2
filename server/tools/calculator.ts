@@ -8,7 +8,7 @@ import { ToolsConfig } from '../config/default';
 type CalculatorToolConfig = ToolsConfig['calculator'];
 
 export default class CalculatorTool extends BaseTool {
-  constructor(config: CalculatorToolConfig = {}) {
+  constructor(config: CalculatorToolConfig = {} as CalculatorToolConfig) {
     super(config);
     this.name = 'calculator';
     this.description = 'Perform basic arithmetic calculations';
