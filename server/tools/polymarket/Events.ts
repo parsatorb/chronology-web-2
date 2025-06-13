@@ -1,3 +1,4 @@
+import { ToolsConfig } from '@server/config/default';
 import BaseTool from '../base';
 import { PolymarketEventSearchParams, PolymarketEvent, PolymarketApiResponse } from '@server/shared/types/PolymarketEventSearch.types';
 import { parseErrorMessage } from '@server/utils';
@@ -8,7 +9,7 @@ import { parseErrorMessage } from '@server/utils';
 class PolymarketEventSearchTool extends BaseTool {
   private readonly baseUrl: string = 'https://gamma-api.polymarket.com';
 
-  constructor(config = {}) {
+  constructor(config = {} as any) {
     super(config);
     this.name = 'PolymarketEventSearchTool';
     this.description = 'Filter events from Polymarket using the Gamma API';

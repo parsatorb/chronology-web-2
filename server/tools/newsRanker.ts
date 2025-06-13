@@ -68,7 +68,7 @@ export class NewsRankerTool extends BaseTool {
     }
 
     // Initialize the news search tool
-    this.newsSearchTool = new NewsSearchTool(this.config.apiUrl);
+    this.newsSearchTool = new NewsSearchTool({ apiUrl: (this.config as NewsRankerConfig).apiUrl });
     await this.newsSearchTool.initialize();
 
   }

@@ -41,17 +41,19 @@ export interface NewsRankerConfig {
   llmConfig?: OpenAIConfig | AnthropicConfig | OpenAICompatibleConfig;
 }
 
+export interface WikipediaConfig {
+  enabled: boolean;
+}
+
+export interface CalculatorConfig {
+  enabled: boolean;
+}
+
 export interface ToolsConfig {
   news_search: NewsSearchConfig;
   news_ranker: NewsRankerConfig;
-  wikipedia: {
-    enabled: boolean;
-    [key: string]: any;
-  };
-  calculator: {
-    enabled: boolean;
-    [key: string]: any;
-  };
+  wikipedia: WikipediaConfig;
+  calculator: CalculatorConfig;
 }
 
 export interface AgentCommonConfig {
