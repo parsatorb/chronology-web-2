@@ -9,6 +9,7 @@ import { createContext } from "@server/index";
 import { Context } from './trpc/core';
 import WikipediaTool from '@server/tools/wikipedia';
 import NewsRankerTool from '@server/tools/newsRanker';
+import GoogleSearchTool from '@server/tools/google';
 
 import { parseDateParameters } from './utils';
 
@@ -37,6 +38,8 @@ function displayHelp() {
   console.log('  rank-news (rn) <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
   console.log('    (Use --no-duplicates to keep duplicate article titles)');
+  console.log('  google (g) <query> [--limit <number>] - Search Google for information');
+  console.log('    (Use --limit to specify the number of results to return, default is 5)');
   console.log('  wikipedia (wiki) <query> [--limit <number>] - Search Wikipedia for information');
   console.log('    (Use --limit to specify the number of results to return, default is 1)');
   console.log('');
@@ -48,6 +51,7 @@ function displayHelp() {
   console.log('  sfn - smart-forecast-news');
   console.log('  esfn - enhanced-smart-forecast-news');
   console.log('  rn - rank-news');
+  console.log('  g - google');
   console.log('  wiki - wikipedia');
   console.log('');
   console.log('Example: forecast Will it rain tomorrow?');
@@ -56,6 +60,7 @@ function displayHelp() {
   console.log('Example: enhanced-smart-forecast-news Will SpaceX launch a rocket this month? --maxRounds 5 --temperature 0.5 --maxTokens 1000');
   console.log('Example: rank-news "climate change" 2023-01-01 2023-12-31 --top_k 5');
   console.log('Example: rank-news "SpaceX rocket" --no-duplicates');
+  console.log('Example: google "machine learning" --limit 10');
   console.log('Example: wikipedia "artificial intelligence" --limit 3');
   console.log('');
 }
@@ -325,6 +330,56 @@ async function handleForecast({ question, forecastCaller, taskCaller }: { questi
 }
 
 /**
+ * Handle Google search command
+ * @param {Object} params - Parameters for the command
+ * @param {string} params.rawInput - The raw input without the command prefix
+ * @param {any} params.googleTool - The initialized GoogleSearchTool
+ */
+async function handleGoogle({ rawInput, googleTool }: { rawInput: string, googleTool: GoogleSearchTool }) {
+  // Check for limit parameter
+  let limit = 5; // Default value
+  const limitMatch = rawInput.match(/--limit\s+(\d+)/);
+  if (limitMatch && limitMatch[1]) {
+    limit = parseInt(limitMatch[1], 10);
+    rawInput = rawInput.replace(/--limit\s+\d+/, '').trim();
+  }
+
+  // The remaining input is the query
+  const query = rawInput.trim();
+
+  if (!query) {
+    console.log('Error: Please provide a search query for Google.');
+    console.log('Example: google "machine learning"');
+    return;
+  }
+
+  console.log(`Searching Google for: "${query}"`);
+  console.log(`Limit: ${limit} result(s)`);
+
+  try {
+    const result = await googleTool.execute({ query, limit });
+
+    console.log('\nGoogle Search Results:');
+    console.log('=====================\n');
+
+    if (!result.results || result.results.length === 0) {
+      console.log('No results found.');
+    } else {
+      result.results.forEach((item: any, index: number) => {
+        console.log(`${index + 1}. ${item.title}`);
+        console.log(`   Date: ${item.date || 'No date available'}`);
+        console.log(`   URL: ${item.url || 'No URL available'}`);
+        console.log(`   Snippet: ${item.snippet || 'No snippet available'}`);
+        console.log('');
+      });
+      console.log(`Total results: ${result.results.length}`);
+    }
+  } catch (error) {
+    console.error('Error searching Google:', error);
+  }
+}
+
+/**
  * Handle Wikipedia search command
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
@@ -384,6 +439,8 @@ async function promptUser(context: Context) {
   await wikipediaTool.initialize();
   const newsRankerTool = new NewsRankerTool(context.config.tools.news_ranker);
   await newsRankerTool.initialize();
+  const googleTool = new GoogleSearchTool(context.config.tools.google_search);
+  await googleTool.initialize();
 
   rl.question('> ', async (input) => {
     const lowerInput = input.toLowerCase();
@@ -435,6 +492,14 @@ async function promptUser(context: Context) {
       const prefix = lowerInput.startsWith('f ') ? 'f ' : 'forecast ';
       const question = input.substring(prefix.length).trim();
       await handleForecast({ question, forecastCaller, taskCaller });
+    }
+    /* ================================================================= */
+    /*                          Google command                          */
+    /* ================================================================= */
+    else if (lowerInput.startsWith('google ') || lowerInput.startsWith('g ')) {
+      const prefix = lowerInput.startsWith('g ') ? 'g ' : 'google ';
+      const rawInput = input.substring(prefix.length).trim();
+      await handleGoogle({ rawInput, googleTool });
     }
     /* ================================================================= */
     /*                         Wikipedia command                         */
