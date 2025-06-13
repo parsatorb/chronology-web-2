@@ -426,13 +426,12 @@ What action would you like to take next?`;
 
       return (results.results || []).map((r: any, i: number) => {
         // TODO: Implement proper relevance scoring for Google search results
-        // TODO: Verify and improve source_name extraction from search results
+        // TODO: Verify and improve source_name extraction from search result››s
         const article = {
           shortId: `G${i + 1}`,
-          title: r.title + (" | " + r.snippet) || '',
+          title: r.title,
           date: r.date || new Date().toISOString().split('T')[0],
-          content: '',
-          snippet: r.snippet || '',
+          content: r.snippet || '',
           url: r.url,
           source: 'Google',
           source_name: r.source_name || 'Google Search',
