@@ -49,11 +49,24 @@ export interface CalculatorConfig {
   enabled: boolean;
 }
 
+export interface GoogleSearchConfig {
+  enabled: boolean;
+  apiKey: string;
+  apiUrl: string;
+  cx: string;
+}
+
+export interface WebpageReaderConfig {
+  enabled: boolean;
+}
+
 export interface ToolsConfig {
   news_search: NewsSearchConfig;
   news_ranker: NewsRankerConfig;
   wikipedia: WikipediaConfig;
   calculator: CalculatorConfig;
+  google_search: GoogleSearchConfig;
+  webpage_reader: WebpageReaderConfig;
 }
 
 export interface AgentCommonConfig {
@@ -125,6 +138,17 @@ const config: AppConfig = {
 
     calculator: {
       enabled: process.env.ENABLE_CALCULATOR_TOOL !== "false",
+    },
+
+    google_search: {
+      enabled: process.env.ENABLE_GOOGLE_SEARCH_TOOL === "true",
+      apiKey: process.env.GOOGLE_API_KEY || "",
+      apiUrl: process.env.GOOGLE_API_BASE_URL || "https://www.googleapis.com/customsearch/v1",
+      cx: process.env.GOOGLE_CUSTOM_SEARCH_CX || "",
+    },
+
+    webpage_reader: {
+      enabled: true,
     },
   },
 

@@ -6,6 +6,8 @@ import NewsSearchTool from './news';
 import NewsRankerTool from './newsRanker';
 import CalculatorTool from './calculator';
 import WikipediaTool from './wikipedia';
+import GoogleSearchTool from './google';
+import WebpageReaderTool from './webpageReader';
 import BaseTool from './base'; // Import BaseTool for typing
 import { ToolsConfig } from '@server/config/default';
 
@@ -17,6 +19,8 @@ const toolRegistry: Record<string, typeof BaseTool> = {
   news_ranker: NewsRankerTool,
   calculator: CalculatorTool,
   wikipedia: WikipediaTool,
+  google_search: GoogleSearchTool,
+  webpage_reader: WebpageReaderTool,
 };
 
 /**
@@ -101,4 +105,6 @@ export {
   NewsRankerTool,
   CalculatorTool,
   WikipediaTool,
+  GoogleSearchTool,
+  WebpageReaderTool,
 };

@@ -335,12 +335,47 @@ What action would you like to take next?`;
   }
 
   /**
-   * Execute a Google search query (for future extension)
+   * Execute a Google search query
+   * @param parameters - Parameters for the Google search
+   * @param options - Additional options
+   * @returns The search results as articles
    */
   async executeQueryGoogle(parameters: any, options: any): Promise<Article[]> {
-    // This is a placeholder for future implementation
-    console.log('Google search not yet implemented');
-    return [];
+    const { query, limit = 5 } = parameters;
+    
+    // Check if Google search tool is available
+    if (!this.tools.google_search) {
+      console.log('Google search tool is not available or disabled');
+      return [];
+    }
+
+    try {
+      const results = await this.executeTool('google_search', { query, limit });
+      const queryNumber = this.currentRound;
+      
+      return (results.results || []).map((r: any, i: number) => {
+        // TODO: Implement proper relevance scoring for Google search results
+        // TODO: Verify and improve source_name extraction from search results
+        const article = {
+          shortId: `G${i + 1}`,
+          title: r.title,
+          date: r.date || new Date().toISOString().split('T')[0],
+          content: r.snippet || '',
+          url: r.url,
+          source: 'Google',
+          source_name: r.source_name || 'Google Search',
+          query,
+          queryNumber,
+          relevance_score: 8, // Default relevance score - TODO: Implement proper scoring
+          type: 'google'
+        };
+        this.articleDatabase.set(article.shortId, article);
+        return article;
+      });
+    } catch (error) {
+      console.error('Error executing Google search query:', error);
+      return [];
+    }
   }
 
   override async process(
