@@ -11,6 +11,7 @@ type GoogleSearchToolConfig = ToolsConfig['google_search'];
 export default class GoogleSearchTool extends BaseTool {
   protected apiKey: string;
   protected apiUrl: string;
+  protected cx: string;
 
   constructor(config: GoogleSearchToolConfig = {} as GoogleSearchToolConfig) {
     super(config);
