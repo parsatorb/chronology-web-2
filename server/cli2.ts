@@ -8,19 +8,12 @@ import { createContext } from "@server/index";
 import { Context } from './trpc/core';
 import WikipediaTool from '@server/tools/wikipedia';
 import NewsRankerTool from '@server/tools/newsRanker';
-<<<<<<< HEAD
 import NewsSearchTool from '@server/tools/news';
 import GoogleSearchTool from '@server/tools/google';
 import WebpageReaderTool from '@server/tools/webpageReader';
-=======
-<<<<<<< HEAD
->>>>>>> 0e17354 (added google tool to CLI)
 import { populateHistoricalPrices } from './services/evaluation/populate';
 import { runBatchEvaluation } from './services/evaluation';
 import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
-=======
-import GoogleSearchTool from '@server/tools/google';
->>>>>>> 0962c70 (added google tool to CLI)
 
 import { parseDateParameters } from './utils';
 import { Article } from './shared/types/Article.types';
@@ -49,19 +42,15 @@ function displayHelp() {
   console.log('  rank-news (rn) <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
   console.log('    (Use --no-duplicates to keep duplicate article titles)');
-<<<<<<< HEAD
   console.log('  google (g) <query> [--limit <number>] [--rank] [--no-duplicates] - Search Google for information');
   console.log('    (Use --limit to specify the number of results to return, default is 5)');
   console.log('    (Use --rank to rank results by relevance to the query)');
-=======
-  console.log('  google (g) <query> [--limit <number>] - Search Google for information');
-  console.log('    (Use --limit to specify the number of results to return, default is 5)');
->>>>>>> 0e17354 (added google tool to CLI)
   console.log('  wikipedia (wiki) <query> [--limit <number>] - Search Wikipedia for information');
   console.log('    (Use --limit to specify the number of results to return, default is 1)');
   console.log('  webpage (web) <url> - Read and display the content of a webpage');
   console.log('  populate-prices (pp) - Populate historical prices from Polymarket');
   console.log('  evaluate-all (ea) - Run batch evaluation of tasks');
+  console.log('  webpage (web) <url> - Read and display the content of a webpage');
   console.log('');
   console.log('Shortcuts:');
   console.log('  e - exit');
@@ -76,6 +65,7 @@ function displayHelp() {
   console.log('  web - webpage');
   console.log('  pp - populate-prices');
   console.log('  ea - evaluate-all');
+  console.log('  web - webpage');
   console.log('');
   console.log('Example: forecast Will it rain tomorrow?');
   console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');
@@ -84,10 +74,7 @@ function displayHelp() {
   console.log('Example: rank-news "climate change" 2023-01-01 2023-12-31 --top_k 5');
   console.log('Example: rank-news "SpaceX rocket" --no-duplicates');
   console.log('Example: google "machine learning" --limit 10');
-<<<<<<< HEAD
   console.log('Example: google "climate change" --rank --limit 15 --no-duplicates');
-=======
->>>>>>> 0e17354 (added google tool to CLI)
   console.log('Example: wikipedia "artificial intelligence" --limit 3');
   console.log('Example: webpage https://example.com');
   console.log('');
@@ -375,7 +362,6 @@ async function handleForecast({ question, taskCaller, context }: { question: str
 }
 
 /**
-<<<<<<< HEAD
  * Handle Google search command with optional ranking
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
@@ -408,23 +394,12 @@ async function handleGoogle({
   
   // Check for limit parameter
   let limit = shouldRank ? 10 : 5; // Default value (10 for ranking, 5 for regular search)
-=======
- * Handle Google search command
- * @param {Object} params - Parameters for the command
- * @param {string} params.rawInput - The raw input without the command prefix
- * @param {any} params.googleTool - The initialized GoogleSearchTool
- */
-async function handleGoogle({ rawInput, googleTool }: { rawInput: string, googleTool: GoogleSearchTool }) {
-  // Check for limit parameter
-  let limit = 5; // Default value
->>>>>>> 0e17354 (added google tool to CLI)
   const limitMatch = rawInput.match(/--limit\s+(\d+)/);
   if (limitMatch && limitMatch[1]) {
     limit = parseInt(limitMatch[1], 10);
     rawInput = rawInput.replace(/--limit\s+\d+/, '').trim();
   }
 
-<<<<<<< HEAD
   // Check for remove_duplicates parameter (only used for ranking)
   let removeDuplicates = true; // Default value
   if (rawInput.includes('--no-duplicates')) {
@@ -432,24 +407,17 @@ async function handleGoogle({ rawInput, googleTool }: { rawInput: string, google
     rawInput = rawInput.replace(/--no-duplicates/, '').trim();
   }
 
-=======
->>>>>>> 0e17354 (added google tool to CLI)
   // The remaining input is the query
   const query = rawInput.trim();
 
   if (!query) {
     console.log('Error: Please provide a search query for Google.');
-<<<<<<< HEAD
     console.log(`Example: google "${shouldRank ? 'climate change" --rank' : 'machine learning"'}`);
-=======
-    console.log('Example: google "machine learning"');
->>>>>>> 0e17354 (added google tool to CLI)
     return;
   }
 
   console.log(`Searching Google for: "${query}"`);
   console.log(`Limit: ${limit} result(s)`);
-<<<<<<< HEAD
   if (shouldRank) {
     console.log(`Remove duplicates: ${removeDuplicates ? 'Yes' : 'No'}`);
   }
@@ -477,24 +445,10 @@ async function handleGoogle({ rawInput, googleTool }: { rawInput: string, google
       console.log('=====================\n');
 
       results.forEach((item: any, index: number) => {
-=======
-
-  try {
-    const result = await googleTool.execute({ query, limit });
-
-    console.log('\nGoogle Search Results:');
-    console.log('=====================\n');
-
-    if (!result.results || result.results.length === 0) {
-      console.log('No results found.');
-    } else {
-      result.results.forEach((item: any, index: number) => {
->>>>>>> 0e17354 (added google tool to CLI)
         console.log(`${index + 1}. ${item.title}`);
         console.log(`   Date: ${item.date || 'No date available'}`);
         console.log(`   URL: ${item.url || 'No URL available'}`);
         console.log(`   Snippet: ${item.snippet || 'No snippet available'}`);
-<<<<<<< HEAD
         console.log(`   Source: ${item.source_name || 'No source name available'}`);
         console.log('');
       });
@@ -544,14 +498,6 @@ async function handleGoogle({ rawInput, googleTool }: { rawInput: string, google
     }
   } catch (error) {
     console.error(`Error ${shouldRank ? 'searching and ranking' : 'searching'} Google results:`, error);
-=======
-        console.log('');
-      });
-      console.log(`Total results: ${result.results.length}`);
-    }
-  } catch (error) {
-    console.error('Error searching Google:', error);
->>>>>>> 0e17354 (added google tool to CLI)
   }
 }
 
@@ -605,6 +551,19 @@ async function handleWikipedia({ rawInput, wikipediaTool }: { rawInput: string, 
 }
 
 /**
+ * Handle populate prices command
+ */
+async function handlePopulatePrices(context: Context) {
+  console.log('Populating historical prices...');
+  try {
+    await populateHistoricalPrices(context);
+    console.log('Historical prices populated successfully.');
+  } catch (error) {
+    console.error('Error populating historical prices:', error);
+  }
+}
+
+/**
  * Handle Webpage Reader command
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
@@ -639,18 +598,6 @@ async function handleWebpageReader({ rawInput, webpageReaderTool }: { rawInput: 
     console.error('Error reading webpage:', error);
   }
 }
-/**
- * Handle populate prices command
- */
-async function handlePopulatePrices(context: Context) {
-  console.log('Populating historical prices...');
-  try {
-    await populateHistoricalPrices(context);
-    console.log('Historical prices populated successfully.');
-  } catch (error) {
-    console.error('Error populating historical prices:', error);
-  }
-}
 
 async function promptUser(context: Context) {
   // Create callers from your routers:
@@ -665,11 +612,8 @@ async function promptUser(context: Context) {
   await newsRankerTool.initialize();
   const googleTool = new GoogleSearchTool(context.config.tools.google_search);
   await googleTool.initialize();
-<<<<<<< HEAD
   const webpageReaderTool = new WebpageReaderTool(context.config.tools.webpage_reader);
   await webpageReaderTool.initialize();
-=======
->>>>>>> 0e17354 (added google tool to CLI)
 
   rl.question('> ', async (input) => {
     const lowerInput = input.toLowerCase();
@@ -728,11 +672,7 @@ async function promptUser(context: Context) {
     else if (lowerInput.startsWith('google ') || lowerInput.startsWith('g ')) {
       const prefix = lowerInput.startsWith('g ') ? 'g ' : 'google ';
       const rawInput = input.substring(prefix.length).trim();
-<<<<<<< HEAD
       await handleGoogle({ rawInput, googleTool, newsRankerTool });
-=======
-      await handleGoogle({ rawInput, googleTool });
->>>>>>> 0e17354 (added google tool to CLI)
     }
     /* ================================================================= */
     /*                         Wikipedia command                         */
@@ -761,6 +701,13 @@ async function promptUser(context: Context) {
     /* ================================================================= */
     else if (lowerInput === 'evaluate-all' || lowerInput === 'ea') {
       await runBatchEvaluation(context);
+    }
+    /*                         Webpage Reader command                    */
+    /* ================================================================= */
+    else if (lowerInput.startsWith('webpage ') || lowerInput.startsWith('web ')) {
+      const prefix = lowerInput.startsWith('web ') ? 'web ' : 'webpage ';
+      const rawInput = input.substring(prefix.length).trim();
+      await handleWebpageReader({ rawInput, webpageReaderTool });
     }
     /* ================================================================= */
     /*                          Unknown command                          */

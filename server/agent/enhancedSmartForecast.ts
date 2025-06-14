@@ -429,9 +429,10 @@ What action would you like to take next?`;
         // TODO: Verify and improve source_name extraction from search result››s
         const article = {
           shortId: `G${i + 1}`,
-          title: r.title,
+          title: r.title + (" | " + r.snippet) || '',
           date: r.date || new Date().toISOString().split('T')[0],
-          content: r.snippet || '',
+          content: '',
+          snippet: r.snippet || '',
           url: r.url,
           source: 'Google',
           source_name: r.source_name || 'Google Search',
