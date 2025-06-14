@@ -10,6 +10,7 @@ import { Context } from './trpc/core';
 import WikipediaTool from '@server/tools/wikipedia';
 import NewsRankerTool from '@server/tools/newsRanker';
 import GoogleSearchTool from '@server/tools/google';
+import WebpageReaderTool from '@server/tools/webpageReader';
 
 import { parseDateParameters } from './utils';
 
@@ -42,6 +43,7 @@ function displayHelp() {
   console.log('    (Use --limit to specify the number of results to return, default is 5)');
   console.log('  wikipedia (wiki) <query> [--limit <number>] - Search Wikipedia for information');
   console.log('    (Use --limit to specify the number of results to return, default is 1)');
+  console.log('  webpage (web) <url> - Read and display the content of a webpage');
   console.log('');
   console.log('Shortcuts:');
   console.log('  e - exit');
@@ -53,6 +55,7 @@ function displayHelp() {
   console.log('  rn - rank-news');
   console.log('  g - google');
   console.log('  wiki - wikipedia');
+  console.log('  web - webpage');
   console.log('');
   console.log('Example: forecast Will it rain tomorrow?');
   console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');
@@ -62,6 +65,7 @@ function displayHelp() {
   console.log('Example: rank-news "SpaceX rocket" --no-duplicates');
   console.log('Example: google "machine learning" --limit 10');
   console.log('Example: wikipedia "artificial intelligence" --limit 3');
+  console.log('Example: webpage https://example.com');
   console.log('');
 }
 
@@ -428,6 +432,42 @@ async function handleWikipedia({ rawInput, wikipediaTool }: { rawInput: string, 
   }
 }
 
+/**
+ * Handle Webpage Reader command
+ * @param {Object} params - Parameters for the command
+ * @param {string} params.rawInput - The raw input without the command prefix
+ * @param {any} params.webpageReaderTool - The initialized WebpageReaderTool
+ */
+async function handleWebpageReader({ rawInput, webpageReaderTool }: { rawInput: string, webpageReaderTool: WebpageReaderTool }) {
+  // The input is the URL
+  const url = rawInput.trim();
+
+  if (!url) {
+    console.log('Error: Please provide a URL for the webpage reader.');
+    console.log('Example: webpage https://example.com');
+    return;
+  }
+
+  console.log(`Reading webpage: "${url}"`);
+
+  try {
+    const result = await webpageReaderTool.execute({ url });
+
+    console.log('\nWebpage Content:');
+    console.log('===============\n');
+
+    if (!result.content) {
+      console.log('No content found or error reading the webpage.');
+    } else {
+      console.log(`URL: ${result.url}`);
+      console.log('\nContent:');
+      console.log(result.content);
+    }
+  } catch (error) {
+    console.error('Error reading webpage:', error);
+  }
+}
+
 async function promptUser(context: Context) {
   // Create callers from your routers:
   const forecastCaller = forecastRouter.createCaller(context);
@@ -441,6 +481,8 @@ async function promptUser(context: Context) {
   await newsRankerTool.initialize();
   const googleTool = new GoogleSearchTool(context.config.tools.google_search);
   await googleTool.initialize();
+  const webpageReaderTool = new WebpageReaderTool(context.config.tools.webpage_reader);
+  await webpageReaderTool.initialize();
 
   rl.question('> ', async (input) => {
     const lowerInput = input.toLowerCase();
@@ -508,6 +550,14 @@ async function promptUser(context: Context) {
       const prefix = lowerInput.startsWith('wiki ') ? 'wiki ' : 'wikipedia ';
       const rawInput = input.substring(prefix.length).trim();
       await handleWikipedia({ rawInput, wikipediaTool });
+    }
+    /* ================================================================= */
+    /*                         Webpage Reader command                    */
+    /* ================================================================= */
+    else if (lowerInput.startsWith('webpage ') || lowerInput.startsWith('web ')) {
+      const prefix = lowerInput.startsWith('web ') ? 'web ' : 'webpage ';
+      const rawInput = input.substring(prefix.length).trim();
+      await handleWebpageReader({ rawInput, webpageReaderTool });
     }
     /* ================================================================= */
     /*                          Unknown command                          */

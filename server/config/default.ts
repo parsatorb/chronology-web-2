@@ -58,6 +58,12 @@ export interface GoogleSearchConfig {
 
 export interface WebpageReaderConfig {
   enabled: boolean;
+  userAgentRotation?: boolean;
+  browserHeaderSimulation?: boolean;
+  referrerSpoofing?: boolean;
+  retryOnFailure?: boolean;
+  maxRetries?: number;
+  requestTimeout?: number;
 }
 
 export interface ToolsConfig {
@@ -147,9 +153,15 @@ const config: AppConfig = {
       cx: process.env.GOOGLE_CUSTOM_SEARCH_CX || "",
     },
 
-    webpage_reader: {
-      enabled: true,
-    },
+  webpage_reader: {
+    enabled: true,
+    userAgentRotation: true,
+    browserHeaderSimulation: true,
+    referrerSpoofing: true,
+    retryOnFailure: true,
+    maxRetries: 3,
+    requestTimeout: 30000,
+  },
   },
 
   agent: {
