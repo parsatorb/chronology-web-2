@@ -255,23 +255,63 @@ What action would you like to take next?`;
     }
 
     const queryNumber = this.currentRound;
-
-    const tool = this.tools.news_ranker || this.tools.news_search;
-    if (!tool) return [];
-
-    const results = await this.executeTool(tool === this.tools.news_ranker ? 'news_ranker' : 'news_search', {
-      query,
-      start_date: startDate,
-      end_date: endDate,
-      top_k: options.topK || (tool === this.tools.news_ranker ? 10 : 20),
-      remove_duplicates: options.removeDuplicates ?? true
-    });
-
-    return (results.articles || results.results || []).map((a: Article) => ({
-      ...a,
-      query,
-      queryNumber
-    }));
+    
+    // First, check if we have the news search tool
+    if (!this.tools.news_search) {
+      console.log('News search tool is not available');
+      return [];
+    }
+    
+    try {
+      // Step 1: Search for news articles
+      console.log('Searching for news articles...');
+      const searchResults = await this.executeTool('news_search', {
+        query,
+        start_date: startDate,
+        end_date: endDate,
+        top_k: (options.topK || 20) * 2 // Get more articles than needed to ensure we have enough after ranking
+      });
+      
+      const searchArticles = searchResults.articles || searchResults.results || [];
+      console.log(`Found ${searchArticles.length} news articles`);
+      
+      // If no articles found, return empty array
+      if (searchArticles.length === 0) {
+        return [];
+      }
+      
+      // Step 2: Rank the articles if the ranker is available
+      if (this.tools.news_ranker) {
+        console.log('Ranking news articles by relevance...');
+        const rankerResult = await this.executeTool('news_ranker', {
+          query,
+          articles: searchArticles,
+          top_k: options.topK || 20,
+          remove_duplicates: options.removeDuplicates ?? true
+        });
+        
+        const rankedArticles = rankerResult.articles || [];
+        console.log(`Ranked ${rankedArticles.length} news articles by relevance`);
+        
+        // Add query and queryNumber to each article
+        return rankedArticles.map((a: Article) => ({
+          ...a,
+          query,
+          queryNumber
+        }));
+      } else {
+        // If no ranker available, use the search results directly
+        console.log('News ranker not available, using unranked search results');
+        return searchArticles.map((a: Article) => ({
+          ...a,
+          query,
+          queryNumber
+        }));
+      }
+    } catch (error) {
+      console.error('Error executing news query:', error);
+      return [];
+    }
   }
 
   async executeQueryWikipedia(parameters: any, options: any): Promise<Article[]> {

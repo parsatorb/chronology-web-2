@@ -224,29 +224,35 @@ Provide your answer in the following format:
       let { startDate, endDate } = searchResult;
       console.log(`Using generated search query: ${query} ${startDate} ${endDate}`);
 
-      // Use the news ranker tool if available
-      if (this.tools.news_ranker) {
-        console.log('Using news ranker for search...');
-        const rankerResult = await this.executeTool('news_ranker', {
-          query: query,
-          start_date: startDate,
-          end_date: endDate,
-          top_k: options.topK || 20,
-          remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : true
-        });
-        articles = rankerResult.articles || [];
-        console.log(`Found ${articles?.length} ranked news articles`);
-      } else if (this.tools.news_search) {
-        // Fallback: regular news search
-        console.log('News ranker not available, falling back to regular search...');
+      // First, search for news articles
+      if (this.tools.news_search) {
+        console.log('Searching for news articles...');
         const newsResult = await this.executeTool('news_search', {
           query: query,
           start_date: startDate,
           end_date: endDate,
-          top_k: options.topK || 40
+          top_k: (options.topK || 20) * 2 // Get more articles than needed to ensure we have enough after ranking
         });
-        articles = newsResult.articles || newsResult.results || [];
-        console.log(`Found ${articles?.length} news articles`);
+        
+        const searchArticles = newsResult.articles || newsResult.results || [];
+        console.log(`Found ${searchArticles?.length} news articles`);
+        
+        // Then, rank the articles if the ranker is available
+        if (this.tools.news_ranker && searchArticles.length > 0) {
+          console.log('Ranking news articles by relevance...');
+          const rankerResult = await this.executeTool('news_ranker', {
+            query: query,
+            articles: searchArticles,
+            top_k: options.topK || 20,
+            remove_duplicates: options.removeDuplicates !== undefined ? options.removeDuplicates : true
+          });
+          articles = rankerResult.articles || [];
+          console.log(`Ranked ${articles?.length} news articles by relevance`);
+        } else {
+          // If no ranker available or no articles found, use the search results directly
+          articles = searchArticles;
+          console.log('Using unranked search results');
+        }
       }
     } catch (error) {
       console.error('Error in smart search process:', error);

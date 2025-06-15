@@ -1,23 +1,17 @@
 /**
- * News Ranker Tool
- * Ranks news articles based on their title and content relevance to a given search query using an LLM
+ * Article Ranker Tool
+ * Ranks articles based on their title and content relevance to a given query using an LLM
+ * Can be used with any source of articles, including Google search results
  */
 import BaseTool from './base';
 import { createLLMProvider } from '../llm/index';
-import NewsSearchTool from './news';
 import { BaseLLMProvider } from '@server/llm/base';
 import { Article } from '@server/shared/types/Article.types';
 import { NewsRankerConfig } from '@server/config/default';
 
-interface SearchResults {
-  articles?: Article[];
-  results?: Article[];
-}
-
 interface ExecuteParams {
   query: string;
-  start_date: string;
-  end_date: string;
+  articles: Article[];
   top_k?: number;
   remove_duplicates?: boolean;
 }
@@ -38,9 +32,8 @@ interface ExecuteResult {
 
 export class NewsRankerTool extends BaseTool {
   public readonly name: string = 'news_ranker';
-  public readonly description: string = 'Rank news articles based on their relevance to a given search query';
+  public readonly description: string = 'Rank articles based on their relevance to a given query';
   private llmProvider: BaseLLMProvider | null = null;
-  private newsSearchTool: NewsSearchTool | null = null;
   private readonly llmType: string;
   private readonly llmConfig: NewsRankerConfig["llmConfig"];
   private readonly removeDuplicates: boolean;
@@ -63,14 +56,9 @@ export class NewsRankerTool extends BaseTool {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.warn(`Failed to initialize LLM provider: ${errorMessage}`);
-      console.warn('News ranker will use simple keyword matching instead of LLM for relevance scoring');
+      console.warn('Ranker will use simple keyword matching instead of LLM for relevance scoring');
       this.llmProvider = null;
     }
-
-    // Initialize the news search tool
-    this.newsSearchTool = new NewsSearchTool({ apiUrl: (this.config as NewsRankerConfig).apiUrl });
-    await this.newsSearchTool.initialize();
-
   }
 
   /**
@@ -81,17 +69,12 @@ export class NewsRankerTool extends BaseTool {
     return {
       query: {
         type: 'string',
-        description: 'The search query for finding news articles',
+        description: 'The query to rank articles against',
         required: true
       },
-      start_date: {
+      articles: {
         type: 'string',
-        description: 'The start date for the search (YYYY-MM-DD)',
-        required: true
-      },
-      end_date: {
-        type: 'string',
-        description: 'The end date for the search (YYYY-MM-DD)',
+        description: 'JSON array of articles to rank',
         required: true
       },
       top_k: {
@@ -228,55 +211,39 @@ Rate the relevance of this article to the search query on a scale of 0-10:`;
   }
 
   /**
-   * Execute the news ranker with the given parameters
-   * @param params - Parameters for the news ranker
-   * @returns The ranked news articles
+   * Execute the article ranker with the given parameters
+   * @param params - Parameters for the article ranker
+   * @returns The ranked articles
    */
   public async execute(params: ExecuteParams): Promise<ExecuteResult> {
-    const { query, start_date, end_date, top_k = 10 } = params;
+    const { query, articles, top_k = 10 } = params;
 
     if (!query) {
       throw new Error('Query is required');
     }
 
-    if (!start_date) {
-      throw new Error('Start date is required');
+    if (!articles || !Array.isArray(articles)) {
+      throw new Error('Articles must be provided as an array');
     }
 
-    if (!end_date) {
-      throw new Error('End date is required');
-    }
-
-    if (!this.newsSearchTool) {
-      throw new Error('News search tool not initialized');
-    }
-
-    console.log('Executing news ranker with parameters:', params);
+    console.log('Executing article ranker with parameters:', {
+      query,
+      articleCount: articles.length,
+      top_k,
+      remove_duplicates: params.remove_duplicates
+    });
 
     try {
-      // First, search for news articles
-      // Try different query formats to maximize chances of finding articles
-      const searchResults: SearchResults = await this.newsSearchTool.execute({
-        query,
-        start_date,
-        end_date,
-        top_k: top_k * 2 // Get more articles than needed to ensure we have enough after ranking
-      });
-
-      // Extract articles from the search results
-      // Handle both formats: { articles: [...] } and { results: [...] }
-      let articles = searchResults.articles || searchResults.results || [];
-
-      // If no articles found, try with a more general query
+      // If no articles provided, return empty array
       if (articles.length === 0) {
-        console.log('No articles found with specific query.');
+        console.log('No articles to rank.');
         return { 
           query,
           articles: [] 
         };
       }
 
-      console.log(`Found ${articles.length} articles, ranking them by title and content relevance now...`);
+      console.log(`Ranking ${articles.length} articles by relevance to query: "${query}"`);
 
       // Rate each article's relevance to the query
       const ratedArticles = await Promise.all(

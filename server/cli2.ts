@@ -9,10 +9,12 @@ import { createContext } from "@server/index";
 import { Context } from './trpc/core';
 import WikipediaTool from '@server/tools/wikipedia';
 import NewsRankerTool from '@server/tools/newsRanker';
+import NewsSearchTool from '@server/tools/news';
 import GoogleSearchTool from '@server/tools/google';
 import WebpageReaderTool from '@server/tools/webpageReader';
 
 import { parseDateParameters } from './utils';
+import { Article } from './shared/types/Article.types';
 
 type ForecastCaller = Awaited<ReturnType<typeof forecastRouter.createCaller>>;
 type TaskCaller = Awaited<ReturnType<typeof taskRouter.createCaller>>;
@@ -39,8 +41,9 @@ function displayHelp() {
   console.log('  rank-news (rn) <query> [<start_date> <end_date>] [--top_k <number>] [--no-duplicates] - Rank news articles');
   console.log('    (If dates are omitted, defaults to 10 days ago until today)');
   console.log('    (Use --no-duplicates to keep duplicate article titles)');
-  console.log('  google (g) <query> [--limit <number>] - Search Google for information');
+  console.log('  google (g) <query> [--limit <number>] [--rank] [--no-duplicates] - Search Google for information');
   console.log('    (Use --limit to specify the number of results to return, default is 5)');
+  console.log('    (Use --rank to rank results by relevance to the query)');
   console.log('  wikipedia (wiki) <query> [--limit <number>] - Search Wikipedia for information');
   console.log('    (Use --limit to specify the number of results to return, default is 1)');
   console.log('  webpage (web) <url> - Read and display the content of a webpage');
@@ -64,6 +67,7 @@ function displayHelp() {
   console.log('Example: rank-news "climate change" 2023-01-01 2023-12-31 --top_k 5');
   console.log('Example: rank-news "SpaceX rocket" --no-duplicates');
   console.log('Example: google "machine learning" --limit 10');
+  console.log('Example: google "climate change" --rank --limit 15 --no-duplicates');
   console.log('Example: wikipedia "artificial intelligence" --limit 3');
   console.log('Example: webpage https://example.com');
   console.log('');
@@ -242,8 +246,13 @@ async function handleEnhancedSmartForecastNews({ rawInput, forecastCaller, taskC
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
  * @param {any} params.newsRankerTool - The initialized NewsRankerTool
+ * @param {any} params.newsSearchTool - The initialized NewsSearchTool
  */
-async function handleRankNews({ rawInput, newsRankerTool }: { rawInput: string, newsRankerTool: NewsRankerTool }) {
+async function handleRankNews({ rawInput, newsRankerTool, newsSearchTool }: { 
+  rawInput: string, 
+  newsRankerTool: NewsRankerTool,
+  newsSearchTool: NewsSearchTool 
+}) {
   // Check for top_k parameter
   let topK = 10; // Default value
   const topKMatch = rawInput.match(/--top_k\s+(\d+)/);
@@ -284,10 +293,29 @@ async function handleRankNews({ rawInput, newsRankerTool }: { rawInput: string, 
   console.log(`Remove duplicates: ${removeDuplicates ? 'Yes' : 'No'}`);
 
   try {
-    const result = await newsRankerTool.execute({
+    // First, search for news articles using the NewsSearchTool
+    console.log('Searching for news articles...');
+    const searchResults = await newsSearchTool.execute({
       query,
       start_date: startDate,
       end_date: endDate,
+      top_k: topK * 2 // Get more articles than needed to ensure we have enough after ranking
+    });
+
+    // Extract articles from the search results
+    const articles = searchResults.articles || searchResults.results || [];
+    
+    if (articles.length === 0) {
+      console.log('No articles found with the given query and date range.');
+      return;
+    }
+    
+    console.log(`Found ${articles.length} articles, now ranking them by relevance...`);
+    
+    // Now rank the articles using the NewsRankerTool
+    const result = await newsRankerTool.execute({
+      query,
+      articles,
       top_k: topK,
       remove_duplicates: removeDuplicates,
     });
@@ -301,6 +329,7 @@ async function handleRankNews({ rawInput, newsRankerTool }: { rawInput: string, 
       result.articles.forEach((article: any, index: number) => {
         console.log(`${index + 1}. ${article.title}`);
         console.log(`   URL: ${article.url || 'No URL available'}`);
+        console.log(`   Relevance: ${article.relevance_score !== undefined ? article.relevance_score.toFixed(2) : 'Not available'}`);
         console.log('');
       });
       console.log(`Total articles ranked: ${result.articles.length}`);
@@ -334,18 +363,49 @@ async function handleForecast({ question, forecastCaller, taskCaller }: { questi
 }
 
 /**
- * Handle Google search command
+ * Handle Google search command with optional ranking
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
  * @param {any} params.googleTool - The initialized GoogleSearchTool
+ * @param {any} params.newsRankerTool - The initialized NewsRankerTool (required for ranking)
+ * @param {boolean} params.shouldRank - Whether to rank the results (default: false)
  */
-async function handleGoogle({ rawInput, googleTool }: { rawInput: string, googleTool: GoogleSearchTool }) {
+async function handleGoogle({ 
+  rawInput, 
+  googleTool, 
+  newsRankerTool, 
+  shouldRank = false 
+}: { 
+  rawInput: string, 
+  googleTool: GoogleSearchTool,
+  newsRankerTool?: NewsRankerTool,
+  shouldRank?: boolean
+}) {
+  // Check if we should rank but don't have the ranker tool
+  if (shouldRank && !newsRankerTool) {
+    console.log('Error: News ranker tool is required for ranking.');
+    return;
+  }
+  
+  // Check for rank parameter in the command (overrides the shouldRank parameter)
+  if (rawInput.includes('--rank')) {
+    shouldRank = true;
+    rawInput = rawInput.replace(/--rank/, '').trim();
+  }
+  
   // Check for limit parameter
-  let limit = 5; // Default value
+  let limit = shouldRank ? 10 : 5; // Default value (10 for ranking, 5 for regular search)
   const limitMatch = rawInput.match(/--limit\s+(\d+)/);
   if (limitMatch && limitMatch[1]) {
     limit = parseInt(limitMatch[1], 10);
     rawInput = rawInput.replace(/--limit\s+\d+/, '').trim();
+  }
+
+  // Check for remove_duplicates parameter (only used for ranking)
+  let removeDuplicates = true; // Default value
+  if (rawInput.includes('--no-duplicates')) {
+    removeDuplicates = false;
+    rawInput = rawInput.replace(/--no-duplicates/, '').trim();
   }
 
   // The remaining input is the query
@@ -353,33 +413,92 @@ async function handleGoogle({ rawInput, googleTool }: { rawInput: string, google
 
   if (!query) {
     console.log('Error: Please provide a search query for Google.');
-    console.log('Example: google "machine learning"');
+    console.log(`Example: google "${shouldRank ? 'climate change" --rank' : 'machine learning"'}`);
     return;
   }
 
   console.log(`Searching Google for: "${query}"`);
   console.log(`Limit: ${limit} result(s)`);
+  if (shouldRank) {
+    console.log(`Remove duplicates: ${removeDuplicates ? 'Yes' : 'No'}`);
+  }
 
   try {
-    const result = await googleTool.execute({ query, limit });
+    // Search Google - get more results if we're going to rank them
+    console.log('Searching Google...');
+    const searchResults = await googleTool.execute({ 
+      query, 
+      limit
+      // limit: shouldRank ? limit * 2 : limit // Get more results if ranking to ensure we have enough after filtering
+    });
 
-    console.log('\nGoogle Search Results:');
-    console.log('=====================\n');
+    // Extract results
+    const results = searchResults.results || [];
+    
+    if (results.length === 0) {
+      console.log('No results found from Google search.');
+      return;
+    }
+    
+    // If we're not ranking, just display the results
+    if (!shouldRank) {
+      console.log('\nGoogle Search Results:');
+      console.log('=====================\n');
 
-    if (!result.results || result.results.length === 0) {
-      console.log('No results found.');
-    } else {
-      result.results.forEach((item: any, index: number) => {
+      results.forEach((item: any, index: number) => {
         console.log(`${index + 1}. ${item.title}`);
         console.log(`   Date: ${item.date || 'No date available'}`);
         console.log(`   URL: ${item.url || 'No URL available'}`);
         console.log(`   Snippet: ${item.snippet || 'No snippet available'}`);
+        console.log(`   Source: ${item.source_name || 'No source name available'}`);
         console.log('');
       });
-      console.log(`Total results: ${result.results.length}`);
+      console.log(`Total results: ${results.length}`);
+      return;
+    }
+    
+    // If we're ranking, convert and rank the results
+    console.log(`Found ${results.length} Google results, now ranking them by relevance...`);
+    
+    // Convert Google results to Article format for the ranker
+    const articles: Article[] = results.map((result: any) => ({
+      title: result.title,
+      content: result.snippet, // Use snippet as content for ranking
+      description: result.snippet,
+      url: result.url,
+      source: result.source_name, // Use the source name as the source for ranker.
+      source_name: result.source_name,
+      date: result.date,
+      type: result.type,
+      shortId: result.shortId
+    }));
+    
+    // Now rank the articles using the NewsRankerTool
+    const rankedResults = await newsRankerTool!.execute({
+      query,
+      articles,
+      top_k: limit,
+      remove_duplicates: removeDuplicates,
+    });
+
+    console.log('\nRanked Google Search Results:');
+    console.log('============================\n');
+
+    if (!rankedResults.articles || rankedResults.articles.length === 0) {
+      console.log('No results found after ranking.');
+    } else {
+      rankedResults.articles.forEach((article: any, index: number) => {
+        console.log(`${index + 1}. ${article.title}`);
+        console.log(`   URL: ${article.url || 'No URL available'}`);
+        console.log(`   Snippet: ${article.content || article.description || 'No snippet available'}`);
+        console.log(`   Source: ${article.source_name || 'No source name available'}`);
+        console.log(`   Relevance: ${article.relevance_score !== undefined ? article.relevance_score.toFixed(2) : 'Not available'}`);
+        console.log('');
+      });
+      console.log(`Total results ranked: ${rankedResults.articles.length}`);
     }
   } catch (error) {
-    console.error('Error searching Google:', error);
+    console.error(`Error ${shouldRank ? 'searching and ranking' : 'searching'} Google results:`, error);
   }
 }
 
@@ -477,6 +596,8 @@ async function promptUser(context: Context) {
   // Initialize independant tools directly
   const wikipediaTool = new WikipediaTool(context.config.tools.wikipedia);
   await wikipediaTool.initialize();
+  const newsSearchTool = new NewsSearchTool(context.config.tools.news_search);
+  await newsSearchTool.initialize();
   const newsRankerTool = new NewsRankerTool(context.config.tools.news_ranker);
   await newsRankerTool.initialize();
   const googleTool = new GoogleSearchTool(context.config.tools.google_search);
@@ -525,7 +646,7 @@ async function promptUser(context: Context) {
     else if (lowerInput.startsWith('rank-news ') || lowerInput.startsWith('rn ')) {
       const prefix = lowerInput.startsWith('rn ') ? 'rn ' : 'rank-news ';
       const rawInput = input.substring(prefix.length).trim();
-      await handleRankNews({ rawInput, newsRankerTool });
+      await handleRankNews({ rawInput, newsRankerTool, newsSearchTool });
     }
     /* ================================================================= */
     /*                          Forecast command                         */
@@ -541,7 +662,7 @@ async function promptUser(context: Context) {
     else if (lowerInput.startsWith('google ') || lowerInput.startsWith('g ')) {
       const prefix = lowerInput.startsWith('g ') ? 'g ' : 'google ';
       const rawInput = input.substring(prefix.length).trim();
-      await handleGoogle({ rawInput, googleTool });
+      await handleGoogle({ rawInput, googleTool, newsRankerTool });
     }
     /* ================================================================= */
     /*                         Wikipedia command                         */
