@@ -255,13 +255,11 @@ What action would you like to take next?`;
     }
 
     const queryNumber = this.currentRound;
-
     // First, check if we have the news search tool
     if (!this.tools.news_search) {
       console.log('News search tool is not available');
       return [];
     }
-
     try {
       // Step 1: Search for news articles
       console.log('Searching for news articles...');
@@ -279,7 +277,6 @@ What action would you like to take next?`;
       if (searchArticles.length === 0) {
         return [];
       }
-
       // Step 2: Rank the articles if the ranker is available
       if (this.tools.news_ranker) {
         console.log('Ranking news articles by relevance...');
