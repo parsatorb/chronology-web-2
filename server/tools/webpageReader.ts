@@ -328,9 +328,8 @@ export default class WebpageReaderTool extends BaseTool {
       $('script, style, iframe, nav, footer, header, aside').remove();
 
       // Extract the main content
-      // This is a simple approach - in a real implementation, you might want to use
-      // a more sophisticated algorithm to identify the main content
-      let mainContent = '';
+      // This is a more sophisticated approach that preserves HTML structure
+      let $mainContent: any;
 
       // Try to find the main content container
       const possibleContentSelectors = [
@@ -346,21 +345,29 @@ export default class WebpageReaderTool extends BaseTool {
         '.entry-content',
       ];
 
+      // Find the main content element
+      let foundMainContent = false;
       for (const selector of possibleContentSelectors) {
         const element = $(selector);
         if (element.length > 0) {
-          mainContent = element.text();
+          $mainContent = element;
+          foundMainContent = true;
           break;
         }
       }
 
       // If no main content container is found, use the body
-      if (!mainContent) {
-        mainContent = $('body').text();
+      if (!foundMainContent) {
+        $mainContent = $('body');
       }
 
-      // Clean the text
-      return this.cleanText(mainContent);
+      // Convert HTML to markdown-like format
+      let markdown = this.convertHtmlToMarkdown($, $mainContent);
+      
+      // Clean up any remaining HTML tags and other unwanted elements
+      markdown = this.cleanupHtml(markdown);
+      
+      return markdown;
     } catch (error) {
       console.error(`Error fetching content from ${url}:`, error);
       
@@ -383,14 +390,237 @@ export default class WebpageReaderTool extends BaseTool {
   }
 
   /**
-   * Clean text by removing extra whitespace and normalizing line breaks
+   * Clean text by removing extra whitespace while preserving line breaks
    * @param text - The text to clean
    * @returns The cleaned text
    */
   private cleanText(text: string): string {
     return text
-      .replace(/\s+/g, ' ')
-      .replace(/\n+/g, '\n')
+      .replace(/[ \t]+/g, ' ') // Replace multiple spaces/tabs with a single space
       .trim();
+  }
+  
+  /**
+   * Clean up any remaining HTML tags and other unwanted elements
+   * @param text - The text to clean
+   * @returns The cleaned text
+   */
+  private cleanupHtml(text: string): string {
+    return text
+      // Remove image markdown syntax
+      // .replace(/!\[.*?\]\(.*?\)/g, '')
+      
+      // Remove link markdown syntax but keep the link text
+      // .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+      
+      // Convert common HTML entities
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&copy;/g, '©')
+      .replace(/&reg;/g, '®')
+      .replace(/&trade;/g, '™')
+      .replace(/&mdash;/g, '—')
+      .replace(/&ndash;/g, '–')
+      .replace(/&hellip;/g, '…')
+      
+      // Remove any remaining HTML tags
+      .replace(/<[^>]*>/g, '')
+      
+      // Remove citation references like [1], [2], etc.
+      // .replace(/\[\d+\]/g, '')
+      
+      // Remove edit links and other Wikipedia-specific elements
+      .replace(/\[edit\]/g, '')
+      .replace(/\[\[edit\]\]/g, '')
+      .replace(/\[\(\/w\/.*?\)\]/g, '') // Remove Wikipedia edit section links
+      .replace(/From Wikipedia, the free encyclopedia/g, '')
+      
+      // Remove any remaining URLs
+      .replace(/https?:\/\/[^\s]+/g, '')
+      
+      // Clean up multiple spaces (but preserve newlines)
+      .replace(/[ \t]+/g, ' ')
+      
+      // Ensure paragraphs have consistent spacing
+      .replace(/\n{4,}/g, '\n\n\n')
+      
+      // Trim leading/trailing whitespace
+      .trim();
+  }
+
+  /**
+   * Convert HTML to a markdown-like format
+   * @param $ - Cheerio instance
+   * @param $element - Element to convert
+   * @returns Markdown-like text
+   */
+  private convertHtmlToMarkdown($: cheerio.CheerioAPI, $element: any): string {
+    let markdown = '';
+    
+      // Add a newline at the beginning to ensure proper spacing
+      markdown += '\n';
+      
+      // Process the element and its children
+      $element.contents().each((i: number, el: any) => {
+      const $el = $(el);
+      
+      // Handle different node types
+      if (el.type === 'text') {
+        // Text node - add the text
+        const text = $(el).text().trim();
+        if (text) {
+          markdown += text + ' ';
+        }
+      } else if (el.type === 'tag') {
+        // Element node - handle based on tag name
+        const tagName = el.name.toLowerCase();
+        
+        switch (tagName) {
+          // Headings
+          case 'h1':
+            markdown += '\n\n# ' + $el.text().trim() + '\n\n';
+            break;
+          case 'h2':
+            markdown += '\n\n## ' + $el.text().trim() + '\n\n';
+            break;
+          case 'h3':
+            markdown += '\n\n### ' + $el.text().trim() + '\n\n';
+            break;
+          case 'h4':
+            markdown += '\n\n#### ' + $el.text().trim() + '\n\n';
+            break;
+          case 'h5':
+            markdown += '\n\n##### ' + $el.text().trim() + '\n\n';
+            break;
+          case 'h6':
+            markdown += '\n\n###### ' + $el.text().trim() + '\n\n';
+            break;
+          
+          // Paragraphs and line breaks
+          case 'p':
+            markdown += '\n\n' + this.convertHtmlToMarkdown($, $el) + '\n\n';
+            break;
+          case 'br':
+            markdown += '\n';
+            break;
+          
+          // Lists
+          case 'ul':
+            markdown += '\n\n';
+            $el.children('li').each((i, li) => {
+              markdown += '* ' + $(li).text().trim() + '\n';
+            });
+            markdown += '\n';
+            break;
+          case 'ol':
+            markdown += '\n\n';
+            $el.children('li').each((i, li) => {
+              markdown += (i + 1) + '. ' + $(li).text().trim() + '\n';
+            });
+            markdown += '\n';
+            break;
+          
+          // Links
+          case 'a':
+            const href = $el.attr('href');
+            if (href) {
+              markdown += '[' + $el.text().trim() + '](' + href + ')';
+            } else {
+              markdown += $el.text().trim();
+            }
+            break;
+          
+          // Emphasis
+          case 'strong':
+          case 'b':
+            markdown += '**' + $el.text().trim() + '**';
+            break;
+          case 'em':
+          case 'i':
+            markdown += '*' + $el.text().trim() + '*';
+            break;
+          
+          // Tables
+          case 'table':
+            markdown += '\n\n';
+            
+            // Process table headers
+            const $headers = $el.find('th');
+            if ($headers.length > 0) {
+              // Start with a vertical line
+              markdown += '|';
+              
+              $headers.each((_, th) => {
+                // Get text and remove newlines
+                const headerText = $(th).text().trim().replace(/\n/g, ' ');
+                markdown += ' ' + headerText + ' |';
+              });
+              markdown += '\n|';
+              
+              // Add separator row
+              $headers.each(() => {
+                markdown += ' --- |';
+              });
+              markdown += '\n';
+            }
+            
+            // Process table rows
+            $el.find('tr').each((_, tr) => {
+              const $cells = $(tr).find('td');
+              if ($cells.length > 0) {
+                // Start with a vertical line
+                markdown += '|';
+                
+                $cells.each((_, td) => {
+                  // Get text and remove newlines
+                  const cellText = $(td).text().trim().replace(/\n/g, ' ');
+                  markdown += ' ' + cellText + ' |';
+                });
+                markdown += '\n';
+              }
+            });
+            
+            markdown += '\n';
+            break;
+          
+          // Blockquotes
+          case 'blockquote':
+            markdown += '\n\n> ' + $el.text().trim().replace(/\n/g, '\n> ') + '\n\n';
+            break;
+          
+          // Code blocks
+          case 'pre':
+            markdown += '\n\n```\n' + $el.text().trim() + '\n```\n\n';
+            break;
+          case 'code':
+            markdown += '`' + $el.text().trim() + '`';
+            break;
+          
+          // Images - skip them entirely
+          case 'img':
+            // Don't add anything for images
+            break;
+          
+          // Horizontal rule
+          case 'hr':
+            markdown += '\n\n---\n\n';
+            break;
+          
+          // Divs and other container elements - recursively process their contents
+          default:
+            markdown += this.convertHtmlToMarkdown($, $el);
+            break;
+        }
+      }
+    });
+    
+    // Clean up the markdown
+    return markdown
+      .replace(/[ \t]+/g, ' ')     // Replace multiple spaces with a single space
+      .trim();                     // Trim leading/trailing whitespace
   }
 }
