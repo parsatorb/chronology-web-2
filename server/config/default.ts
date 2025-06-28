@@ -78,6 +78,7 @@ export interface ToolsConfig {
 export interface AgentCommonConfig {
   maxMemorySize: number;
   newsContentLimit: number;
+  webpageContentLimit: number;
   wikipediaContentLimit: number;
 }
 
@@ -171,8 +172,12 @@ const config: AppConfig = {
         process.env.NEWS_CONTENT_LIMIT || "2000",
         10
       ),
+      webpageContentLimit: parseInt(
+        process.env.WEBPAGE_CONTENT_LIMIT || "10000",
+        10
+      ),
       wikipediaContentLimit: parseInt(
-        process.env.WIKIPEDIA_CONTENT_LIMIT || "5000",
+        process.env.WIKIPEDIA_CONTENT_LIMIT || "10000",
         10
       ),
     },

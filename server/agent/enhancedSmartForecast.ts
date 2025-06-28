@@ -351,7 +351,38 @@ What action would you like to take next?`;
   async executeExpandArticles(parameters: any): Promise<Article[]> {
     const ids = parameters.article_ids?.filter((id: string) => !this.expandedArticleIds.has(id)) || [];
     ids.forEach((id: string) => this.expandedArticleIds.add(id));
-    return ids.map((id: string) => ({ ...this.getArticleByShortId(id), expanded: true }) as Article);
+    
+    const expandedArticles: Article[] = [];
+    
+    for (const id of ids) {
+      const article = this.getArticleByShortId(id);
+      if (!article) continue;
+      
+      // Mark the article as expanded
+      article.expanded = true;
+      
+      // For Google search results, use the webpage reader to fetch the full content
+      if (article.type === 'google' && article.url && this.tools.webpage_reader) {
+        try {
+          console.log(`Fetching full content for article ${id} from ${article.url}`);
+          const webpageResult = await this.executeTool('webpage_reader', { url: article.url });
+          
+          if (webpageResult && webpageResult.content) {
+            // Update the article with the full content
+            article.content = webpageResult.content;
+            console.log(`Successfully fetched full content for article ${id}`);
+          } else {
+            console.log(`No content returned for article ${id}`);
+          }
+        } catch (error) {
+          console.error(`Error fetching content for article ${id}:`, error);
+        }
+      }
+      
+      expandedArticles.push(article as Article);
+    }
+    
+    return expandedArticles;
   }
 
   async executeMakeForecast(
@@ -398,9 +429,10 @@ What action would you like to take next?`;
         // TODO: Verify and improve source_name extraction from search results
         const article = {
           shortId: `G${i + 1}`,
-          title: r.title,
+          title: r.title + (" | " + r.snippet) || '',
           date: r.date || new Date().toISOString().split('T')[0],
-          content: r.snippet || '',
+          content: '',
+          snippet: r.snippet || '',
           url: r.url,
           source: 'Google',
           source_name: r.source_name || 'Google Search',

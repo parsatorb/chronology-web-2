@@ -142,6 +142,10 @@ export class ForecastAgent extends BaseAgent {
       typeof commonConfig.newsContentLimit === 'number'
         ? commonConfig.newsContentLimit
         : 2000;
+    const webpageContentLimit =
+      typeof commonConfig.webpageContentLimit === 'number'
+        ? commonConfig.webpageContentLimit
+        : 10000;
     const wikipediaContentLimit =
       typeof commonConfig.wikipediaContentLimit === 'number'
         ? commonConfig.wikipediaContentLimit
@@ -153,7 +157,16 @@ export class ForecastAgent extends BaseAgent {
         const isWikipedia =
           article.type === 'wikipedia' ||
           (article.shortId?.startsWith('W') ?? false);
-        const limit = isWikipedia ? wikipediaContentLimit : newsContentLimit;
+        const isWebpage = article.type === 'google' ||
+          (article.shortId?.startsWith('G') ?? false);
+        let limit;
+        if (isWikipedia) {
+          limit = wikipediaContentLimit;
+        } else if (isWebpage) {
+          limit = webpageContentLimit;
+        } else {
+          limit = newsContentLimit;
+        }
         const truncated =
           fullText.length > limit ? fullText.substring(0, limit) + '...' : fullText;
         return `${this.formatArticle(article)}\nFull Content: ${truncated}`;
