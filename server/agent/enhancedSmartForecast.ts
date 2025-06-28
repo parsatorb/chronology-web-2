@@ -67,16 +67,16 @@ export class EnhancedSmartForecastAgent extends SmartForecastAgent {
     const actions: string[] = [];
     const descriptions: Record<string, string> = {};
     const parameterExamples: Record<string, string> = {};
-    
+
     // News search is always available
     actions.push('QUERY_NEWS');
-    descriptions['QUERY_NEWS'] = 'Search for news articles with a new query';
+    descriptions['QUERY_NEWS'] = 'Search for news articles with a new query (more curated but less comprehensive than Google)';
     parameterExamples['QUERY_NEWS'] = `{
       "query": "search terms",
       "start_date": "YYYY-MM-DD", // You SHOULD set this date range parameter
       "end_date": "YYYY-MM-DD"    // You SHOULD set this date range parameter
     }`;
-    
+
     // Wikipedia if available
     if (this.tools.wikipedia) {
       actions.push('QUERY_WIKIPEDIA');
@@ -86,29 +86,29 @@ export class EnhancedSmartForecastAgent extends SmartForecastAgent {
       "limit": 1  // Optional: number of results to return (default: 1)
     }`;
     }
-    
+
     // Google search if available (for future extension)
     if (this.tools.google_search) {
       actions.push('QUERY_GOOGLE');
-      descriptions['QUERY_GOOGLE'] = 'Search Google for information on a specific topic';
+      descriptions['QUERY_GOOGLE'] = 'Search Google for information on a specific topic (Perform at least one search for the latest information on the web!)';
       parameterExamples['QUERY_GOOGLE'] = `{
       "query": "search terms",
       "limit": 5  // Optional: number of results to return (default: 5)
     }`;
     }
-    
+
     // Expand articles is always available
     actions.push('EXPAND_ARTICLES');
     const wikiNote = this.tools.wikipedia ? ', including Wikipedia articles' : '';
     descriptions['EXPAND_ARTICLES'] = `Use full text content from specific articles (by their IDs) for detailed analysis${wikiNote}`;
     const wikiExample = this.tools.wikipedia ? ', "W1"' : '';
     parameterExamples['EXPAND_ARTICLES'] = `{ "article_ids": ["A1", "A2"${wikiExample}, ...] }`;
-    
+
     // Make forecast is always available
     actions.push('MAKE_FORECAST');
     descriptions['MAKE_FORECAST'] = 'Make the final forecast prediction';
     parameterExamples['MAKE_FORECAST'] = `{ "Yes": 30, "No": 70 }`;
-    
+
     return { actions, descriptions, parameterExamples };
   }
 
@@ -127,17 +127,17 @@ export class EnhancedSmartForecastAgent extends SmartForecastAgent {
 
     // Get available actions
     const { actions, descriptions, parameterExamples } = this.getAvailableActions();
-    
+
     // Generate the actions list for the prompt
-    const actionsList = actions.map((action, index) => 
+    const actionsList = actions.map((action, index) =>
       `${index + 1}. ${action}: ${descriptions[action]}`
     ).join('\n');
-    
+
     // Generate the action options for the JSON format
     const actionOptions = actions.map(action => `"${action}"`).join(' | ');
-    
+
     // Generate the parameter examples
-    const parameterExamplesList = actions.map(action => 
+    const parameterExamplesList = actions.map(action =>
       `    // For ${action}: ${parameterExamples[action]}`
     ).join('\n');
 
@@ -255,13 +255,13 @@ What action would you like to take next?`;
     }
 
     const queryNumber = this.currentRound;
-    
+
     // First, check if we have the news search tool
     if (!this.tools.news_search) {
       console.log('News search tool is not available');
       return [];
     }
-    
+
     try {
       // Step 1: Search for news articles
       console.log('Searching for news articles...');
@@ -271,15 +271,15 @@ What action would you like to take next?`;
         end_date: endDate,
         top_k: (options.topK || 20) * 2 // Get more articles than needed to ensure we have enough after ranking
       });
-      
+
       const searchArticles = searchResults.articles || searchResults.results || [];
       console.log(`Found ${searchArticles.length} news articles`);
-      
+
       // If no articles found, return empty array
       if (searchArticles.length === 0) {
         return [];
       }
-      
+
       // Step 2: Rank the articles if the ranker is available
       if (this.tools.news_ranker) {
         console.log('Ranking news articles by relevance...');
@@ -289,10 +289,10 @@ What action would you like to take next?`;
           top_k: options.topK || 20,
           remove_duplicates: options.removeDuplicates ?? true
         });
-        
+
         const rankedArticles = rankerResult.articles || [];
         console.log(`Ranked ${rankedArticles.length} news articles by relevance`);
-        
+
         // Add query and queryNumber to each article
         return rankedArticles.map((a: Article) => ({
           ...a,
@@ -382,7 +382,7 @@ What action would you like to take next?`;
    */
   async executeQueryGoogle(parameters: any, options: any): Promise<Article[]> {
     const { query, limit = 5 } = parameters;
-    
+
     // Check if Google search tool is available
     if (!this.tools.google_search) {
       console.log('Google search tool is not available or disabled');
@@ -392,7 +392,7 @@ What action would you like to take next?`;
     try {
       const results = await this.executeTool('google_search', { query, limit });
       const queryNumber = this.currentRound;
-      
+
       return (results.results || []).map((r: any, i: number) => {
         // TODO: Implement proper relevance scoring for Google search results
         // TODO: Verify and improve source_name extraction from search results
