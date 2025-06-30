@@ -15,6 +15,10 @@ import { populateHistoricalPrices } from './services/evaluation/populate';
 import { runBatchEvaluation } from './services/evaluation';
 import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
 
+import { populateHistoricalPrices } from './services/evaluation/populate';
+import { runBatchEvaluation } from './services/evaluation';
+import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
+
 import { parseDateParameters } from './utils';
 import { Article } from './shared/types/Article.types';
 
@@ -51,6 +55,8 @@ function displayHelp() {
   console.log('  populate-prices (pp) - Populate historical prices from Polymarket');
   console.log('  evaluate-all (ea) - Run batch evaluation of tasks');
   console.log('  webpage (web) <url> - Read and display the content of a webpage');
+  console.log('  populate-prices (pp) - Populate historical prices from Polymarket');
+  console.log('  evaluate-all (ea) - Run batch evaluation of tasks');
   console.log('');
   console.log('Shortcuts:');
   console.log('  e - exit');
@@ -66,6 +72,8 @@ function displayHelp() {
   console.log('  pp - populate-prices');
   console.log('  ea - evaluate-all');
   console.log('  web - webpage');
+  console.log('  pp - populate-prices');
+  console.log('  ea - evaluate-all');
   console.log('');
   console.log('Example: forecast Will it rain tomorrow?');
   console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');
@@ -599,6 +607,19 @@ async function handleWebpageReader({ rawInput, webpageReaderTool }: { rawInput: 
   }
 }
 
+/**
+ * Handle populate prices command
+ */
+async function handlePopulatePrices(context: Context) {
+  console.log('Populating historical prices...');
+  try {
+    await populateHistoricalPrices(context);
+    console.log('Historical prices populated successfully.');
+  } catch (error) {
+    console.error('Error populating historical prices:', error);
+  }
+}
+
 async function promptUser(context: Context) {
   // Create callers from your routers:
   const taskCaller = taskRouter.createCaller(context);
@@ -708,6 +729,18 @@ async function promptUser(context: Context) {
       const prefix = lowerInput.startsWith('web ') ? 'web ' : 'webpage ';
       const rawInput = input.substring(prefix.length).trim();
       await handleWebpageReader({ rawInput, webpageReaderTool });
+    }
+    /* ================================================================= */
+    /*                     Populate prices command                       */
+    /* ================================================================= */
+    else if (lowerInput === 'populate-prices' || lowerInput === 'pp') {
+      await handlePopulatePrices(context);
+    }
+    /* ================================================================= */
+    /*                     Evaluate all command                          */
+    /* ================================================================= */
+    else if (lowerInput === 'evaluate-all' || lowerInput === 'ea') {
+      await runBatchEvaluation(context);
     }
     /* ================================================================= */
     /*                          Unknown command                          */
