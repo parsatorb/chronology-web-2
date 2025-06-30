@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PackagePlus } from 'lucide-react';
+import { PackagePlus, ChevronDown } from 'lucide-react';
 import { useAppDispatch } from '@/hooks/redux';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export function NewPanelsPopout() {
   const dispatch = useAppDispatch();
@@ -84,22 +90,27 @@ export function NewPanelsPopout() {
           {isLoadingAgents ? (
             <div>Loading agents...</div>
           ) : (
-            <div className="flex gap-2">
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                value={selectedAgentId || ''}
-                onChange={(e) => {
-                  setSelectedAgentId(e.target.value || null); // Ensure null if empty string
-                }}
-              >
-                <option value="">Select Agent</option>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-full justify-between">
+                  {selectedAgentId ? agents?.find(agent => agent.id === selectedAgentId)?.name : 'Select Agent'}
+                  <ChevronDown className="h-4 w-4 opacity-50" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => setSelectedAgentId(null)}>
+                  Select Agent
+                </DropdownMenuItem>
                 {agents?.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
+                  <DropdownMenuItem
+                    key={agent.id}
+                    onSelect={() => setSelectedAgentId(agent.id)}
+                  >
                     {agent.name}
-                  </option>
+                  </DropdownMenuItem>
                 ))}
-              </select>
-            </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           <Button size="sm" onClick={handleCreatePanel} disabled={isCreatingPanel || !selectedAgentId}>
             Add Panel

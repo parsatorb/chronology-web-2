@@ -1,7 +1,9 @@
 import { useAppDispatch, useAppSelector } from '@/hooks/redux';
 import { selectTask } from '@/store/features/ui/uiSlice';
 import { RouterOutputs } from '@/shared/types/Router.types';
+import { DeleteTaskButton } from '@/components/ui/DeleteTaskButton';
 import { Button } from '@/components/ui/button';
+
 
 type PanelTask = RouterOutputs['panels']['getAll'][number]['tasks'][number];
 
@@ -24,6 +26,7 @@ export function TaskItem({ panelTask }: TaskItemProps) {
       }}
     >
       <span className="text-sm">{panelTask.task.name}</span>
+      <DeleteTaskButton taskId={panelTask.task.id} panelId={panelTask.panelId} />
     </div>
   );
 }
@@ -38,6 +41,7 @@ export function TaskList({ tasks }: TaskListProps) {
       <div className="flex justify-center">
         <Button
           variant="ghost"
+          className='border'
           size="sm"
           onClick={() => console.log('Add Task button clicked')}
         >

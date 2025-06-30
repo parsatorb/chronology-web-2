@@ -46,8 +46,9 @@ model Task {
   panels       PanelTask[]
   visibilities UserTaskVisibility[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   User User[] @relation("OwnerTasks")
 
@@ -55,13 +56,14 @@ model Task {
 }
 
 // Eval:
-// Abstract Class of Evaluations/Metrics. 
 // Maps a set of Forecasts & HistoricalPrices (along with possibly other data) -- selected via date filters -- to a scalar evaluation metric. 
 model Eval {
-  id         String @id @default(uuid())
+  id         String   @id @default(uuid())
   metricType String
   score      Float
-  filters    Json? // date windows, other params, etc.
+  startDate  DateTime // Defines eval horizon
+  endDate    DateTime // Defines eval horizon
+  filters    Json? // other params, etc.
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -71,7 +73,7 @@ model Eval {
 }
 
 // Forecast:
-// A single datapoint/prediction (Yes=80%, No=20%). Tied to a task
+// A single datapoint/prediction (80%). Tied to a task
 // Multiple forecasts can exist for a single timestamp/task (different seeds). Will tie to multiple DataItems it used during its reasoning as well as a trace of its reasoning.
 model Forecast {
   id             String             @id @default(uuid())
@@ -92,30 +94,55 @@ model Forecast {
 }
 
 // HistoricalPrice
-// Polymarket price at a particular point in time. Belongs to a HistoricalMarket
+// Polymarket price at a particular point in time. Belongs to a MarketToken
 model HistoricalPrice {
-  id                 String           @id @default(uuid())
-  historicalMarket   HistoricalMarket @relation(fields: [historicalMarketId], references: [id], onDelete: Cascade)
-  historicalMarketId String
-  timestamp          DateTime
-  price              Float
-  forecasts          Forecast[]
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  id            String      @id @default(uuid())
+  marketToken   MarketToken @relation(fields: [marketTokenId], references: [id], onDelete: Cascade)
+  marketTokenId String
+  timestamp     DateTime
+  price         Float
+  forecasts     Forecast[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([marketTokenId, timestamp])
 }
 
 // HistoricalMarket
 // Metadata about HistoricalPrice. A HistoricalMarket will contain many HistoricalPrices.
 model HistoricalMarket {
-  id          String            @id @default(uuid())
-  tokenId     String            @unique // this is the unique id provided by external source
-  slug        String            @unique // “will_biden_win_2024”
-  description String?
+  id          String        @id @default(uuid())
+  conditionId String        @unique // this is the unique id provided by external source (Polymarket's condition_id)
+  slug        String        @unique // “will_biden_win_2024” (Polymarket's market_slug)
+  question    String? // The market question (Polymarket's question)
+  description String? // The market description (Polymarket's description)
+  active      Boolean       @default(false)
+  closed      Boolean       @default(false)
+  archived    Boolean       @default(false)
+  endDate     DateTime? // The market end date (Polymarket's end_date_iso)
+  image       String? // URL to the market image (Polymarket's image)
+  icon        String? // URL to the market icon (Polymarket's icon)
+  tags        Json? // List of tags associated with the market (Polymarket's tags)
   source      String? // “Polymarket” -- will likely expand to other markets as well, eg, ibkr
-  prices      HistoricalPrice[]
+  tokens      MarketToken[] // Tokens associated with this market
   tasks       Task[]
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model MarketToken {
+  id                 String            @id @default(uuid())
+  tokenId            String // The token ID from Polymarket
+  outcome            String // The outcome associated with this token (e.g., "Yes", "No")
+  price              Float // The current price of this token
+  winner             Boolean // Whether this token is the winner
+  historicalMarket   HistoricalMarket  @relation(fields: [historicalMarketId], references: [id], onDelete: Cascade)
+  historicalMarketId String
+  prices             HistoricalPrice[] // Historical prices for this specific token
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([historicalMarketId, tokenId])
 }
 
 // Panel (called "Dashboards" in the UI):
@@ -125,7 +152,7 @@ model Panel {
   name           String
   description    String?
   defaultAgent   Agent?      @relation(fields: [defaultAgentId], references: [id])
-  defaultAgentId String?
+  defaultAgentId String? // An optional default agent in case the agent is not specified but the panel is (such as in the UI)
   tasks          PanelTask[]
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt

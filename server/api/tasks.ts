@@ -79,6 +79,7 @@ export const taskRouter = router({
 
   getAll: procedure.query(async ({ ctx }) => {
     return ctx.prisma.task.findMany({
+      where: { deletedAt: null }, // Filter out soft-deleted tasks
       orderBy: { createdAt: 'desc' },
     });
   }),
@@ -86,8 +87,9 @@ export const taskRouter = router({
   delete: procedure
     .input(z.object({taskId: z.uuid()}))
     .mutation(async ({ input, ctx }) => {
-      await ctx.prisma.task.delete({
+      await ctx.prisma.task.update({
         where: { id: input.taskId },
+        data: { deletedAt: new Date() }, // Soft delete by setting deletedAt
       });
       return { success: true };
     }),
@@ -96,7 +98,7 @@ export const taskRouter = router({
     .input(z.object({ taskId: z.uuid() }))
     .query(async ({ input, ctx }) => {
       const task = await ctx.prisma.task.findUnique({
-        where: { id: input.taskId },
+        where: { id: input.taskId, deletedAt: null }, // Filter out soft-deleted tasks
       });
 
       if (!task) {
@@ -106,5 +108,21 @@ export const taskRouter = router({
         });
       }
       return task;
+    }),
+
+  update: procedure
+    .input(
+      z.object({
+        id: z.uuid(),
+        name: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      const { id, name } = input;
+      const updatedTask = await ctx.prisma.task.update({
+        where: { id },
+        data: { name },
+      });
+      return updatedTask;
     }),
 });

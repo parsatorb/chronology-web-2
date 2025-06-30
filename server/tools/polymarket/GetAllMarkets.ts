@@ -5,8 +5,53 @@ import * as path from "path";
 
 dotenv.config();
 
+interface Token {
+    token_id: string;
+    outcome: string;
+    price: number;
+    winner: boolean;
+}
+
+interface Rewards {
+    rates: any; // Can be null or an array of objects
+    min_size: number;
+    max_spread: number;
+}
+
+interface MarketResponse {
+    enable_order_book: boolean;
+    active: boolean;
+    closed: boolean;
+    archived: boolean;
+    accepting_orders: boolean;
+    accepting_order_timestamp: string | null;
+    minimum_order_size: number;
+    minimum_tick_size: number;
+    condition_id: string;
+    question_id: string;
+    question: string;
+    description: string;
+    market_slug: string;
+    end_date_iso: string | null;
+    game_start_time: string | null;
+    seconds_delay: number;
+    fpmm: string;
+    maker_base_fee: number;
+    taker_base_fee: number;
+    notifications_enabled: boolean;
+    neg_risk: boolean;
+    neg_risk_market_id: string;
+    neg_risk_request_id: string;
+    icon: string;
+    image: string;
+    rewards: Rewards;
+    is_50_50_outcome: boolean;
+    tokens: Token[];
+    tags: string[] | null;
+}
+
 interface CheckpointData {
-    markets: any[];
+    markets: MarketResponse[];
     next_cursor: string;
 }
 
@@ -35,12 +80,12 @@ function saveCheckpoint(checkpointFilePath: string, data: CheckpointData): void 
 /* * This script fetches all markets from the Polymarket CLOB API.
  * It supports optionally saving & resuming from a checkpoint file to avoid fetching the same markets again.
  * */
-export async function get_markets(limit: number | undefined = undefined, checkpointFilePath: string | undefined = undefined): Promise<any[]> {
+export async function get_markets(limit: number | undefined = undefined, checkpointFilePath: string | undefined = undefined): Promise<MarketResponse[]> {
     const host = "https://clob.polymarket.com/";
     const chainId = parseInt(`${process.env.CHAIN_ID || Chain.AMOY}`) as Chain;
     const clobClient = new ClobClient(host, chainId);
 
-    let markets: any[] = [];
+    let markets: MarketResponse[] = [];
     let next_cursor = "";
 
     if (checkpointFilePath) {
@@ -70,7 +115,7 @@ export async function get_markets(limit: number | undefined = undefined, checkpo
 
 async function main() {
     const checkpointFilePath = path.resolve(process.cwd(), "markets_checkpoint.json");
-    const markets = await get_markets(undefined, checkpointFilePath);
+    const markets = await get_markets(1, checkpointFilePath);
     console.log(`Total markets fetched: ${markets.length}`);
     return markets;
 }

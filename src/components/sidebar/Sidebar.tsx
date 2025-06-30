@@ -9,9 +9,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
-import { toggleTestMode, setTheme } from '@/store/features/ui/uiSlice'
+import { setTheme } from '@/store/features/ui/uiSlice'
 import { Theme } from '@/themes/types';
 import { PanelList } from '@/components/sidebar/PanelList'; // Import the new PanelList component
+import { AdminMenu } from '@/components/sidebar/AdminMenu';
 
 interface SidebarProps {
   open: boolean
@@ -20,12 +21,7 @@ interface SidebarProps {
 
 export function Sidebar({ open }: SidebarProps) {
   const dispatch = useAppDispatch()
-  const testMode = useAppSelector((state) => state.ui.testMode)
   const theme = useAppSelector((state) => state.ui.theme)
-
-  const handleToggleTestMode = () => {
-    dispatch(toggleTestMode())
-  }
 
   const availableThemes: Theme[] = ['light', 'dark', 'black', 'white'];
 
@@ -37,26 +33,15 @@ export function Sidebar({ open }: SidebarProps) {
     <div
       className={`transition-all duration-300 ease-in-out ${
         open ? 'w-64 p-4' : 'w-0 py-4 px-0'
-      } border-r bg-background flex flex-col overflow-hidden`}
+      } border-r bg-background flex flex-col h-full overflow-hidden`}
     >
-      <div className="flex-grow space-y-4">
-        {/* Panels Section */}
+      {/* Panels Section - now scrollable */}
+      <div className="flex-grow overflow-y-auto space-y-4">
         <PanelList />
-
-        {/* Test Mode Toggle */}
-        <div className="flex items-center justify-between">
-          <span className="font-semibold">Test Mode</span>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              value=""
-              className="sr-only peer"
-              checked={testMode}
-              onChange={handleToggleTestMode}
-            />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
-          </label>
-        </div>
+      </div>
+      {/* Admin Section - fixed at bottom */}
+      <div className="flex-shrink-0 mt-4">
+        <AdminMenu />
       </div>
       {/* Theme Selector */}
       <div className="mt-auto flex items-center justify-between pt-4">

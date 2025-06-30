@@ -9,8 +9,9 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { RouterOutputs } from '@/shared/types/Router.types';
-import { useAppSelector } from '@/hooks/redux'; 
+import { useAppDispatch, useAppSelector } from '@/hooks/redux'; 
 import { TaskList } from './TaskItem'; 
+import { selectPanel } from '@/store/features/ui/uiSlice';
 
 type PanelType = RouterOutputs['panels']['getAll'][number];
 
@@ -21,6 +22,7 @@ interface PanelItemProps {
 export function PanelItem({
   panel,
 }: PanelItemProps) {
+  const dispatch = useAppDispatch();
   const panelViewMode = useAppSelector((state) => state.ui.panelViewMode);
   const selectedPanelId = useAppSelector((state) => state.ui.selectedPanelId);
 
@@ -29,11 +31,22 @@ export function PanelItem({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
+  const handlePanelClick = () => {
+    dispatch(selectPanel({ panelId: panel.id, agentId: panel.defaultAgentId || '' }));
+  };
+
   const { mutate: createTaskMutation, isPending: isCreatingTask } = useMutation(
     trpc.tasks.create.mutationOptions({
       onSuccess: () => {
-        const queryKey = trpc.panels.getAll.queryKey();
-        queryClient.invalidateQueries({ queryKey });
+        queryClient.invalidateQueries({
+          queryKey: trpc.tasks.getAll.queryKey(),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.panels.getAll.queryKey(),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.panels.getById.queryKey({ id: panel.id }),
+        });
       },
     })
   );
@@ -64,8 +77,6 @@ export function PanelItem({
     </div>
   );
 
-  // Removed tasksContent constant
-
   if (panelViewMode === "list") {
     return (
       <Collapsible
@@ -77,6 +88,7 @@ export function PanelItem({
           className={`flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-accent cursor-pointer ${
             selectedPanelId === panel.id ? 'bg-accent' : ''
           }`}
+          onClick={handlePanelClick}
         >
           <CollapsibleTrigger className="flex items-center w-full gap-2 hover:text-muted-foreground flex-grow">
             {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -95,6 +107,7 @@ export function PanelItem({
         className={`flex items-center justify-between w-full rounded-md px-2 py-1.5 ${
           selectedPanelId === panel.id ? 'bg-accent' : ''
         }`}
+        onClick={handlePanelClick}
       >
         {commonContent}
       </Button>

@@ -14,7 +14,8 @@
     "cli": "tsx server/cli2.ts",
     "postinstall": "npm run build",
     "test": "jest",
-    "prisma:seed": "npx prisma db seed"
+    "prisma:seed": "npx prisma db seed",
+    "eval:run": "cd server && npx ts-node services/evaluation/runner.ts"
   },
   "prisma": {
     "seed": "ts-node -r tsconfig-paths/register prisma/seed.ts"

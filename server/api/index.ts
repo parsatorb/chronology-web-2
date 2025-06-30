@@ -9,6 +9,7 @@ import { agentsRouter } from './agents';
 import express from 'express';
 import type { Router } from 'express';
 import { panelsRouter } from './panels';
+import { evaluationRouter } from './evaluation';
 
 
 // Legacy Routes, TODO: Port to tRPC
@@ -25,6 +26,7 @@ export const appRouter = router({
   tasks: taskRouter,
   agents: agentsRouter,
   panels: panelsRouter,
+  evaluation: evaluationRouter,
   health: procedure.query(async ({ ctx }) => {
     const agents = await ctx.prisma.agent.findMany({
       select: { name: true },

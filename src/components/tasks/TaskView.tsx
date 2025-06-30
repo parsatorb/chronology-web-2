@@ -82,7 +82,7 @@ export function TaskView({ task, market }: TaskViewProps) {
     <div className="flex-1 min-w-0 p-4 md:p-6 rounded-lg">
 
       <div className="space-y-4 mb-6 p-4 border rounded-lg bg-card shadow">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+        <div className="grid grid-cols-1 gap-4 items-end">
           <div>
             <label htmlFor="task-query-input" className="block text-sm font-medium mb-1 text-muted-foreground">Forecast Question</label>
             <Input

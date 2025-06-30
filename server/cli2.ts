@@ -3,7 +3,6 @@ import dotenv from 'dotenv';
 dotenv.config();
 import readline from 'readline';
 
-import { forecastRouter } from "@server/api/forecast";
 import { taskRouter } from "@server/api/tasks";
 import { createContext } from "@server/index";
 import { Context } from './trpc/core';
@@ -12,11 +11,13 @@ import NewsRankerTool from '@server/tools/newsRanker';
 import NewsSearchTool from '@server/tools/news';
 import GoogleSearchTool from '@server/tools/google';
 import WebpageReaderTool from '@server/tools/webpageReader';
+import { populateHistoricalPrices } from './services/evaluation/populate';
+import { runBatchEvaluation } from './services/evaluation';
+import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
 
 import { parseDateParameters } from './utils';
 import { Article } from './shared/types/Article.types';
 
-type ForecastCaller = Awaited<ReturnType<typeof forecastRouter.createCaller>>;
 type TaskCaller = Awaited<ReturnType<typeof taskRouter.createCaller>>;
 
 // Create readline interface
@@ -47,6 +48,8 @@ function displayHelp() {
   console.log('  wikipedia (wiki) <query> [--limit <number>] - Search Wikipedia for information');
   console.log('    (Use --limit to specify the number of results to return, default is 1)');
   console.log('  webpage (web) <url> - Read and display the content of a webpage');
+  console.log('  populate-prices (pp) - Populate historical prices from Polymarket');
+  console.log('  evaluate-all (ea) - Run batch evaluation of tasks');
   console.log('');
   console.log('Shortcuts:');
   console.log('  e - exit');
@@ -59,6 +62,8 @@ function displayHelp() {
   console.log('  g - google');
   console.log('  wiki - wikipedia');
   console.log('  web - webpage');
+  console.log('  pp - populate-prices');
+  console.log('  ea - evaluate-all');
   console.log('');
   console.log('Example: forecast Will it rain tomorrow?');
   console.log('Example: forecast-news Will SpaceX launch a rocket this month? 2024-01-01 2024-05-31');
@@ -78,10 +83,10 @@ function displayHelp() {
  * Handle forecast with news command
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
- * @param {any} params.forecastCaller - The tRPC caller for forecast router
  * @param {any} params.taskCaller - The tRPC caller for task router
+ * @param {Context} params.context - The tRPC context
  */
-async function handleForecastNews({ rawInput, forecastCaller, taskCaller }: { rawInput: string, forecastCaller: ForecastCaller, taskCaller: TaskCaller }) {
+async function handleForecastNews({ rawInput, taskCaller, context }: { rawInput: string, taskCaller: TaskCaller, context: Context }) {
   const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput);
 
   if (!question) {
@@ -95,7 +100,7 @@ async function handleForecastNews({ rawInput, forecastCaller, taskCaller }: { ra
 
   try {
     const task = await taskCaller.create({ name: question, question: question });
-    const result = await forecastCaller.v2({ taskId: task.id, start_date: startDate, end_date: endDate });
+    const result = await v2Forecast(context, task.id, startDate, endDate);
 
     if (result.search_result && result.search_result.results.length > 0) {
       console.log('\nRelevant articles:');
@@ -116,11 +121,11 @@ async function handleForecastNews({ rawInput, forecastCaller, taskCaller }: { ra
  * Handle smart forecast with news command
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
- * @param {any} params.forecastCaller - The tRPC caller for forecast router
  * @param {any} params.taskCaller - The tRPC caller for task router
+ * @param {Context} params.context - The tRPC context
  */
-async function handleSmartForecastNews({ rawInput, forecastCaller, taskCaller }: { rawInput: string, forecastCaller: ForecastCaller, taskCaller: TaskCaller }) {
-  const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput); // endDate is not used by smart forecast, but parseDateParameters returns it
+async function handleSmartForecastNews({ rawInput, taskCaller, context }: { rawInput: string, taskCaller: TaskCaller, context: Context }) {
+  const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput);
 
   if (!question) {
     console.log('Error: Please provide a question for the smart forecast with news.');
@@ -128,12 +133,12 @@ async function handleSmartForecastNews({ rawInput, forecastCaller, taskCaller }:
   }
 
   console.log(`Making smart forecast with news search: "${question}"`);
-  console.log(`Date range: ${startDate} to ${endDate}`); // Still display for user context
+  console.log(`Date range: ${startDate} to ${endDate}`);
   console.log(usingDefaultDates ? '(Using default date range)' : '(Using provided date range)');
 
   try {
     const task = await taskCaller.create({ name: question, question: question });
-    const result = await forecastCaller.smart({ taskId: task.id, start_date: startDate, end_date: endDate });
+    const result = await smartForecast(context, task.id, startDate, endDate);
 
     if (result.search_query) {
       console.log('\nGenerated search query:', result.search_query);
@@ -158,10 +163,10 @@ async function handleSmartForecastNews({ rawInput, forecastCaller, taskCaller }:
  * Handle enhanced smart forecast with news command
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
- * @param {any} params.forecastCaller - The tRPC caller for forecast router
  * @param {any} params.taskCaller - The tRPC caller for task router
+ * @param {Context} params.context - The tRPC context
  */
-async function handleEnhancedSmartForecastNews({ rawInput, forecastCaller, taskCaller }: { rawInput: string, forecastCaller: ForecastCaller, taskCaller: TaskCaller }) {
+async function handleEnhancedSmartForecastNews({ rawInput, taskCaller, context }: { rawInput: string, taskCaller: TaskCaller, context: Context }) {
   // Parse maxRounds parameter
   let maxRounds: number | undefined;
   const maxRoundsMatch = rawInput.match(/--maxRounds\s+(\d+)/);
@@ -186,7 +191,7 @@ async function handleEnhancedSmartForecastNews({ rawInput, forecastCaller, taskC
     rawInput = rawInput.replace(/--maxTokens\s+\d+/, '').trim();
   }
 
-  const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput); // endDate is used as 'today'
+  const { startDate, endDate, question, usingDefaultDates } = parseDateParameters(rawInput);
 
   if (!question) {
     console.log('Error: Please provide a question for the enhanced smart forecast with news.');
@@ -199,23 +204,15 @@ async function handleEnhancedSmartForecastNews({ rawInput, forecastCaller, taskC
 
   try {
     const task = await taskCaller.create({ name: question, question: question });
-    const enhancedArgs: {
-      taskId: string;
-      start_date?: string;
-      end_date?: string;
-      maxRounds?: number;
-      temperature?: number;
-      max_tokens?: number;
-    } = {
-      taskId: task.id,
-      start_date: startDate,
-      end_date: endDate,
-      maxRounds: maxRounds ?? 10,
-      temperature: temperature ?? 0.3,
-      max_tokens: maxTokens ?? 500,
-    };
-
-    const result = await forecastCaller.enhanced(enhancedArgs);
+    const result = await enhancedForecast(
+      context,
+      task.id,
+      startDate,
+      endDate,
+      maxRounds ?? 10,
+      temperature ?? 0.3,
+      maxTokens ?? 500,
+    );
 
     // Display decision history
     console.log('\nDecision History:');
@@ -343,10 +340,10 @@ async function handleRankNews({ rawInput, newsRankerTool, newsSearchTool }: {
  * Handle forecast command
  * @param {Object} params - Parameters for the command
  * @param {string} params.question - The question for the forecast
- * @param {any} params.forecastCaller - The tRPC caller for forecast router
  * @param {any} params.taskCaller - The tRPC caller for task router
+ * @param {Context} params.context - The tRPC context
  */
-async function handleForecast({ question, forecastCaller, taskCaller }: { question: string, forecastCaller: ForecastCaller, taskCaller: TaskCaller }) {
+async function handleForecast({ question, taskCaller, context }: { question: string, taskCaller: TaskCaller, context: Context }) {
   if (!question) {
     console.log('Error: Please provide a question for the forecast.');
     return;
@@ -354,7 +351,7 @@ async function handleForecast({ question, forecastCaller, taskCaller }: { questi
   console.log(`Making forecast: "${question}"`);
   try {
     const task = await taskCaller.create({ name: question, question: question });
-    const result = await forecastCaller.base({ taskId: task.id });
+    const result = await baseForecast(context, task.id);
     console.log('\nForecast:');
     console.log(result.forecast);
   } catch (error) {
@@ -586,11 +583,21 @@ async function handleWebpageReader({ rawInput, webpageReaderTool }: { rawInput: 
     console.error('Error reading webpage:', error);
   }
 }
+/**
+ * Handle populate prices command
+ */
+async function handlePopulatePrices(context: Context) {
+  console.log('Populating historical prices...');
+  try {
+    await populateHistoricalPrices(context);
+    console.log('Historical prices populated successfully.');
+  } catch (error) {
+    console.error('Error populating historical prices:', error);
+  }
+}
 
 async function promptUser(context: Context) {
   // Create callers from your routers:
-  const forecastCaller = forecastRouter.createCaller(context);
-  forecastRouter.createCaller
   const taskCaller = taskRouter.createCaller(context);
 
   // Initialize independant tools directly
@@ -622,7 +629,7 @@ async function promptUser(context: Context) {
     else if (lowerInput.startsWith('forecast-news ') || lowerInput.startsWith('fn ')) {
       const prefix = lowerInput.startsWith('fn ') ? 'fn ' : 'forecast-news ';
       const rawInput = input.substring(prefix.length).trim();
-      await handleForecastNews({ rawInput, forecastCaller, taskCaller });
+      await handleForecastNews({ rawInput, taskCaller, context });
     }
     /* ================================================================= */
     /*                 Smart forecast with news command                  */
@@ -630,7 +637,7 @@ async function promptUser(context: Context) {
     else if (lowerInput.startsWith('smart-forecast-news ') || lowerInput.startsWith('sfn ')) {
       const prefix = lowerInput.startsWith('sfn ') ? 'sfn ' : 'smart-forecast-news ';
       const rawInput = input.substring(prefix.length).trim();
-      await handleSmartForecastNews({ rawInput, forecastCaller, taskCaller });
+      await handleSmartForecastNews({ rawInput, taskCaller, context });
     }
     /* ================================================================= */
     /*             Enhanced smart forecast with news command             */
@@ -638,7 +645,7 @@ async function promptUser(context: Context) {
     else if (lowerInput.startsWith('enhanced-smart-forecast-news ') || lowerInput.startsWith('esfn ')) {
       const prefix = lowerInput.startsWith('esfn ') ? 'esfn ' : 'enhanced-smart-forecast-news ';
       const rawInput = input.substring(prefix.length).trim();
-      await handleEnhancedSmartForecastNews({ rawInput, forecastCaller, taskCaller });
+      await handleEnhancedSmartForecastNews({ rawInput, taskCaller, context });
     }
     /* ================================================================= */
     /*                         Rank news command                         */
@@ -654,7 +661,7 @@ async function promptUser(context: Context) {
     else if (lowerInput.startsWith('forecast ') || lowerInput.startsWith('f ')) {
       const prefix = lowerInput.startsWith('f ') ? 'f ' : 'forecast ';
       const question = input.substring(prefix.length).trim();
-      await handleForecast({ question, forecastCaller, taskCaller });
+      await handleForecast({ question, taskCaller, context });
     }
     /* ================================================================= */
     /*                          Google command                          */
@@ -679,6 +686,18 @@ async function promptUser(context: Context) {
       const prefix = lowerInput.startsWith('web ') ? 'web ' : 'webpage ';
       const rawInput = input.substring(prefix.length).trim();
       await handleWebpageReader({ rawInput, webpageReaderTool });
+    }
+    /* ================================================================= */
+    /*                     Populate prices command                       */
+    /* ================================================================= */
+    else if (lowerInput === 'populate-prices' || lowerInput === 'pp') {
+      await handlePopulatePrices(context);
+    }
+    /* ================================================================= */
+    /*                     Evaluate all command                          */
+    /* ================================================================= */
+    else if (lowerInput === 'evaluate-all' || lowerInput === 'ea') {
+      await runBatchEvaluation(context);
     }
     /* ================================================================= */
     /*                          Unknown command                          */

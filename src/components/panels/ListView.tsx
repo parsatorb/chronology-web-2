@@ -7,11 +7,12 @@ import TelemetryView from '../tasks/TelemetryView';
 import PolymarketGrid from '../tasks/PolymarketGrid';
 import { useState } from 'react';
 import { PolymarketMarket } from '@/shared/types/PolymarketEventSearch.types';
+import { EditableTaskName } from '../ui/EditableTaskName';
 
 type Panel = RouterOutputs['panels']['getAll'][number];
 
 interface ListViewProps {
-  panel: Panel; // not used here. For comptatibility.
+  panel: Panel; 
 }
 
 export function ListView({ panel }: ListViewProps) {
@@ -33,10 +34,10 @@ export function ListView({ panel }: ListViewProps) {
     }
   ));
 
-  if (!selectedTaskId) {
+  if (selectedTaskId == null || selectedTaskId === '') {
     return (
       <div>
-        <p className="text-muted-foreground">Please select a task from the left hand side.</p>
+        <p className="text-muted-foreground m-20">Please select a task from the left hand side.</p>
       </div>
     );
   }
@@ -46,6 +47,7 @@ export function ListView({ panel }: ListViewProps) {
   }
 
   if (isError) {
+    console.log("Error loading task:", selectedTaskId);
     return <p className="text-destructive">Error loading task.</p>;
   }
 
@@ -54,7 +56,13 @@ export function ListView({ panel }: ListViewProps) {
       <div className="w-1/2">
         {activeTask ? (
           <div key={activeTask.id} className="p-4 bg-card">
-            <h3 className="text-lg font-semibold mb-2">{activeTask.name}</h3>
+            {isLoading ? (
+              <span className="text-lg font-semibold">Loading task name...</span>
+            ) : isError ? (
+              <span className="text-lg font-semibold text-red-500">Error Loading Task</span>
+            ) : (
+              <EditableTaskName task={activeTask} panel_id={panel.id}/>
+            )}
             <TaskView task={activeTask} market={selectedMarket} />
           </div>
         ) : (

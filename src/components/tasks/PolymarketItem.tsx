@@ -21,8 +21,8 @@ const PolymarketItem: React.FC<PolymarketItemProps> = ({ event, onQuerySelect })
             Use as Query
           </Button>
           <div>
-            <p className="text-right">{JSON.parse(market.outcomes)[0]}: {(market.bestAsk * 100)}%</p>
-            <p className="text-right">Spread: {market.spread*100}%</p>
+            <p className="text-right">{JSON.parse(market.outcomes)[0]}: {(market.bestAsk * 100).toFixed(2)}%</p>
+            <p className="text-right">Spread: {(market.spread * 100).toFixed(2)}%</p>
           </div>
       </div>
     )

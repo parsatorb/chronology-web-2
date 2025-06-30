@@ -1,9 +1,29 @@
-import { useAppSelector } from '@/hooks/redux'
-import { PanelView } from '../panels/PanelView'; 
+import { useAppSelector } from '@/hooks/redux';
+import { PanelView } from '../panels/PanelView';
+import { TaskEvaluationView } from '../evaluation/TaskEvaluationView';
+import { AgentEvaluationView } from '../evaluation/AgentEvaluationView';
 
 export function MainContent() {
-  const selectedPanelId = useAppSelector((state) => state.ui.selectedPanelId) 
+  const selectedPanelId = useAppSelector((state) => state.ui.selectedPanelId);
+  const activeMainView = useAppSelector((state) => state.ui.activeMainView);
 
+  if (activeMainView === 'taskEvaluation') {
+    return (
+      <div className="flex-1 overflow-auto">
+        <TaskEvaluationView taskId="clx0123456789abcdefg" taskName="Example Task for Evaluation" />
+      </div>
+    );
+  }
+
+  if (activeMainView === 'agentEvaluation') {
+    return (
+      <div className="flex-1 overflow-auto">
+        <AgentEvaluationView agentId="dummy-agent-id" agentName="Example Agent for Evaluation" />
+      </div>
+    );
+  }
+
+  // Default to panels view if activeMainView is 'panels' or undefined/null
   if (!selectedPanelId) {
     return (
       <div className="flex-1 flex items-center justify-center">
@@ -16,12 +36,12 @@ export function MainContent() {
           </p>
         </div>
       </div>
-    )
+    );
   }
 
   return (
     <div className="flex-1 overflow-auto">
       <PanelView panelId={selectedPanelId} /> {/* Render PanelView */}
     </div>
-  )
+  );
 }

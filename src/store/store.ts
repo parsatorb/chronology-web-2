@@ -22,6 +22,7 @@ store.subscribe(() => {
   localStorage.setItem('panelViewMode', uiState.panelViewMode);
   localStorage.setItem('theme', uiState.theme);
   localStorage.setItem('testMode', String(uiState.testMode)); // Convert boolean to string
+  localStorage.setItem('windowLayouts', JSON.stringify(uiState.windowLayouts));
 });
 
 export type RootState = ReturnType<typeof store.getState>;

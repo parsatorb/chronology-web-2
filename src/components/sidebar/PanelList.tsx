@@ -17,11 +17,14 @@ export function PanelList() {
 
   const trpc = useTRPC();
   const { data: panels, isLoading: isLoadingPanels } = useQuery(trpc.panels.getAll.queryOptions()); // Removed refetchPanels as it's not directly used here for delete anymore
-  const { data: agents, isLoading: isLoadingAgents } = useQuery(trpc.agents.getAll.queryOptions());
+  const { data: agents } = useQuery(trpc.agents.getAll.queryOptions());
 
   // Removed deletePanel mutation and handleDeletePanel function
 
   const handleSelectPanel = (panelId: string) => {
+    if (!panelId) {
+      return;
+    }
     const panel = panels?.find((p) => p.id === panelId);
     let determinedAgentId: string | null = null;
     let determinedHyperparameters: any | null = null;
