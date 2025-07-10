@@ -2,7 +2,7 @@
  * Unit tests for the Wikipedia Tool
  */
 const axios = require('axios');
-const WikipediaTool = require('../../../server/tools/wikipedia');
+const WikipediaTool = require('../../../server/tools/wikipedia').default;
 
 // Mock axios
 jest.mock('axios');

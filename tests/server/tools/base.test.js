@@ -1,7 +1,7 @@
 /**
  * Unit tests for the BaseTool
  */
-const BaseTool = require('../../../server/tools/base');
+const BaseTool = require('../../../server/tools/base').default;
 
 describe('BaseTool', () => {
   let baseTool;

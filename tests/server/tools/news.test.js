@@ -1,7 +1,7 @@
 /**
  * Unit tests for the NewsSearchTool
  */
-const NewsSearchTool = require('../../../server/tools/news');
+const NewsSearchTool = require('../../../server/tools/news').default;
 const axios = require('axios');
 
 // Mock axios

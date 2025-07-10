@@ -1,7 +1,7 @@
 /**
  * Unit tests for the Calculator Tool
  */
-const CalculatorTool = require('../../../server/tools/calculator');
+const CalculatorTool = require('../../../server/tools/calculator').default;
 
 describe('CalculatorTool', () => {
   let calculator;

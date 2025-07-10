@@ -1,7 +1,7 @@
 /**
  * Enhanced Smart Forecast Agent Tests
  */
-const EnhancedSmartForecastAgent = require('../../../server/agent/enhancedSmartForecast');
+const { EnhancedSmartForecastAgent } = require('../../../server/agent/enhancedSmartForecast');
 
 // Mock LLM Provider
 class MockLLMProvider {

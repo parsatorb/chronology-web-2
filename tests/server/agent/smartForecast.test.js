@@ -1,7 +1,7 @@
 /**
  * Unit tests for the SmartForecastAgent
  */
-const SmartForecastAgent = require('../../../server/agent/smartForecast');
+const { SmartForecastAgent } = require('../../../server/agent/smartForecast');
 
 // Mock the dependencies
 jest.mock('../../../server/llm', () => ({

@@ -2,7 +2,7 @@
  * Unit tests for the Anthropic LLM Provider
  */
 const Anthropic = require('@anthropic-ai/sdk');
-const AnthropicProvider = require('../../../server/llm/anthropic');
+const AnthropicProvider = require('../../../server/llm/anthropic').default;
 
 // Mock the Anthropic module
 jest.mock('@anthropic-ai/sdk', () => {
