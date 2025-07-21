@@ -34,15 +34,27 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
     if (!response || response.length === 0) {
       return []
     }
-    return response.map((point) => {
-      const forecastValue = point.prediction
-      return {
-        date: format(new Date(point.timestamp ?? 0 * 1000), 'MMM dd, yyyy'), // TODO, this should never be null
-        forecastValue: forecastValue ?? undefined,
-        historicalPrice: undefined, // TODO, add this back in,
-        articles: point.usedData ?? undefined, // Populate articles
+
+    const chartPointsMap = new Map<string, ChartDataPoint>();
+
+    response.forEach((point) => {
+      // Process forecast data
+      const forecastDate = format(new Date(point.timestamp ?? 0), 'MMM dd, yyyy ha');
+      let forecastChartPoint = chartPointsMap.get(forecastDate);
+      if (!forecastChartPoint) {
+        forecastChartPoint = { date: forecastDate };
+        chartPointsMap.set(forecastDate, forecastChartPoint);
       }
-    }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      forecastChartPoint.forecastValue = point.prediction ?? undefined;
+      forecastChartPoint.articles = point.usedData ?? undefined;
+
+      // Process historical price data if available
+      if (point.HistoricalPrice) {
+        forecastChartPoint.historicalPrice = point.HistoricalPrice.price;
+      }
+    });
+
+    return Array.from(chartPointsMap.values()).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }
 
   const chartData = parseForecastResponseToChartData(forecastData)
@@ -73,6 +85,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
         date: pointData.date,
         forecastValue: pointData.forecastValue,
         historicalPrice: pointData.historicalPrice,
+        
       });
 
     } 
@@ -82,8 +95,6 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
     setHoveredArticles([])
   }, [forecastData])
 
-  // const handleChartMouseLeave = () => {
-  // };
 
   return (
     <div className="w-full">
@@ -197,18 +208,18 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
             {hoveredArticles.map((article, index) => (
               <li key={article.dataItemId || index} className="text-sm">
                 <a 
-                  href={'#'} // todo, send article data so that this works article.url
+                  href={article.dataItem?.url || '#'}
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="text-primary hover:underline break-words"
                 >
-                  {'Article Title goes here'}
+                  {article.dataItem?.title || 'No Title Available'}
                 </a>
                 {(article.relevanceScore !== undefined && article.relevanceScore !== null) && (
                   <span className="ml-2 text-xs text-muted-foreground">(Score: {article.relevanceScore.toFixed(2)})</span>
                 )}
-                {( // Article Source here
-                  <span className="ml-2 text-xs text-muted-foreground">[{article.dataItemId}]</span>
+                {(article.dataItem?.source || article.dataItem?.url) && (
+                  <span className="ml-2 text-xs text-muted-foreground">[{article.dataItem.source || (typeof article.dataItem.url === 'string' && article.dataItem.url ? new URL(article.dataItem.url).hostname : '')}]</span>
                 )}
               </li>
             ))}

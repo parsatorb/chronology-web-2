@@ -13,7 +13,12 @@ export default defineConfig({
   server: {
     port: parseInt(process.env.VITE_PORT),
     proxy: {
-      '/api': 'http://localhost:5174/api'
+      '/api': 'http://localhost:5174/api',
+      '/auth': {
+        target: 'http://localhost:5174',
+        changeOrigin: true,
+        secure: false,
+      },
     }
   }
 })

@@ -3,7 +3,6 @@ import { Theme } from '@/themes/types';
 import { RouterOutputs } from '@/shared/types/Router.types';
 
 export type PanelViewMode = 'window' | 'list' | 'grid';
-export type MainViewType = 'panels' | 'taskEvaluation' | 'agentEvaluation';
 type PanelTask = RouterOutputs['panels']['getAll'][number]['tasks'][number];
 
 export interface WindowLayout {
@@ -19,7 +18,6 @@ interface UiState {
   selectedTask: string | null; // New field for selected task
   testMode: boolean;
   theme: Theme;
-  activeMainView: MainViewType; // New field for active main view
   windowLayouts: Record<string, Record<string, WindowLayout>>; // panelId -> taskId -> layout
 }
 
@@ -35,7 +33,6 @@ const getInitialState = (): UiState => {
     selectedTask: null, // Initialize selectedTask
     testMode: storedTestMode === 'true', // Convert string to boolean
     theme: storedTheme as Theme || 'black', // Default to light theme if not set
-    activeMainView: 'panels', // Default to panels view
     windowLayouts: storedWindowLayouts ? JSON.parse(storedWindowLayouts) : {},
   };
 };
@@ -54,7 +51,6 @@ const uiSlice = createSlice({
       }>
     ) => {
       state.selectedPanelId = action.payload.panelId;
-      state.activeMainView = 'panels'; // When a panel is selected, show panels view
     },
     setPanelViewMode: (state, action: PayloadAction<PanelViewMode>) => {
       state.panelViewMode = action.payload;
@@ -71,14 +67,10 @@ const uiSlice = createSlice({
     selectTask: (state, action: PayloadAction<PanelTask>) => {
       state.selectedTask = action.payload.task.id;
       state.selectedPanelId = action.payload.panelId
-      state.activeMainView = 'panels'; // When a task is selected, show panels view
     },
     deselectTasks: (state) => {
       state.selectedTask = null;
       state.selectedPanelId = null;
-    },
-    setActiveMainView: (state, action: PayloadAction<MainViewType>) => {
-      state.activeMainView = action.payload;
     },
     unselectTaskIfDeleted: (state, action: PayloadAction<string>) => {
       if (state.selectedTask === action.payload) {
@@ -106,5 +98,5 @@ const uiSlice = createSlice({
   },
 });
 
-export const { selectPanel, setPanelViewMode, toggleTestMode, setTheme, selectTask, deselectTasks, setActiveMainView, unselectTaskIfDeleted, setWindowLayout, deleteWindowLayoutForTask } = uiSlice.actions;
+export const { selectPanel, setPanelViewMode, toggleTestMode, setTheme, selectTask, deselectTasks, unselectTaskIfDeleted, setWindowLayout, deleteWindowLayoutForTask } = uiSlice.actions;
 export default uiSlice.reducer;

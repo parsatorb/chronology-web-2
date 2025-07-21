@@ -9,7 +9,7 @@ import { agentsRouter } from './agents';
 import express from 'express';
 import type { Router } from 'express';
 import { panelsRouter } from './panels';
-import { evaluationRouter } from './evaluation';
+// import { evaluationRouter } from './evaluation';
 
 
 // Legacy Routes, TODO: Port to tRPC
@@ -20,13 +20,13 @@ export function buildRestRouter(): Router {
   return router;
 }
 
-/* ───────────────── health / meta ─────────── */
+/* ───────────────── TRPC Routes ─────────── */
 export const appRouter = router({
   forecast: forecastRouter,
   tasks: taskRouter,
   agents: agentsRouter,
   panels: panelsRouter,
-  evaluation: evaluationRouter,
+  // evaluation: evaluationRouter,
   health: procedure.query(async ({ ctx }) => {
     const agents = await ctx.prisma.agent.findMany({
       select: { name: true },

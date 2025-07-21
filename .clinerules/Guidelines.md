@@ -50,7 +50,7 @@ npm run eval:run        # Run evaluation service
 This is a full-stack LLM-powered forecasting application with a React frontend and Node.js backend.
 
 ### Tech Stack
-- **Frontend**: React 18 + TypeScript + Vite + Tailwind CSS + Radix UI
+- **Frontend**: React 18 + TypeScript + Vite + Tailwind CSS + Radix UI + Tanstack-Router
 - **State Management**: Redux Toolkit + RTK Query + React Query
 - **Backend**: Node.js + Express + TypeScript
 - **API Layer**: tRPC for type-safe API + legacy REST endpoints

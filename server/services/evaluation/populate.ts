@@ -1,5 +1,3 @@
-import { fi } from "zod/dist/types/v4/locales";
-import { PrismaClient } from "../../../generated/prisma";
 import { get_markets } from "../../tools/polymarket/GetAllMarkets";
 import { fetchPolymarketPricesHistory } from "../../tools/polymarket/PriceHistories";
 import { Context } from "@server/trpc/core";
@@ -148,6 +146,3 @@ export async function populateHistoricalPrices(context: Context, interval: strin
     await prisma.$disconnect();
   }
 }
-
-// Example usage (can be called from a CLI or scheduled job)
-// populateHistoricalPrices();

@@ -31,15 +31,11 @@ export async function evaluateTask(
           timestamp: 'asc',
         },
       },
-      historicalMarket: {
+      historicalMarketToken: {
         include: {
-          tokens: {
-            include: {
-              prices: {
-                orderBy: {
-                  timestamp: 'asc',
-                },
-              },
+          prices: {
+            orderBy: {
+              timestamp: 'asc',
             },
           },
         },
@@ -52,7 +48,7 @@ export async function evaluateTask(
     return [];
   }
 
-  if (!task.historicalMarketId || !task.historicalMarket) {
+  if (!task.historicalMarketTokenId || !task.historicalMarketToken) {
     console.log(`Task ${taskId} is not linked to a historical market. Skipping evaluation.`);
     return [];
   }
@@ -63,7 +59,7 @@ export async function evaluateTask(
     return [];
   }
 
-  const yesToken = task.historicalMarket.tokens.find(t => t.outcome.toLowerCase() === 'yes');
+  const yesToken = task.historicalMarketToken;
 
   if (!yesToken || yesToken.prices.length === 0) {
     console.log(`No "Yes" token or historical prices found for market linked to task ${taskId}. Skipping evaluation.`);

@@ -67,8 +67,15 @@ export const forecastRouter = router({
     .query(async ({ input, ctx }) => {
       return ctx.prisma.forecast.findMany({
         where: { taskId: input.taskId },
-        include: { usedData: true },
-        orderBy: { createdAt: 'desc' },
+        include: { 
+          usedData: {
+            include: {
+              dataItem: true,
+            },
+          },
+          HistoricalPrice: true,
+        },
+        orderBy: { createdAt: 'asc' },
       });
     }),
 });

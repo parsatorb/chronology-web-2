@@ -23,7 +23,7 @@ export function Sidebar({ open }: SidebarProps) {
   const dispatch = useAppDispatch()
   const theme = useAppSelector((state) => state.ui.theme)
 
-  const availableThemes: Theme[] = ['light', 'dark', 'black', 'white'];
+  const availableThemes: Theme[] = ['black', 'white'];
 
   const handleSetTheme = (theme: Theme) => {
     dispatch(setTheme(theme))

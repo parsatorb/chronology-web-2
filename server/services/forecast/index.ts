@@ -1,8 +1,12 @@
 import { TRPCError } from '@trpc/server';
 import { Context } from '../../trpc/core';
 import { fetchPolymarketPricesHistory, TimeSeriesPoint } from '../../tools/polymarket/PriceHistories';
-import { createAgent, ForecastAgent, EnhancedSmartForecastAgent, SmartForecastAgent } from '../../agent';
+import { createAgent } from '../../agent';
+import { ForecastAgent } from '../../agent/forecast';
+import { SmartForecastAgent } from '../../agent/smartForecast';
+import { EnhancedSmartForecastAgent } from '../../agent/enhancedSmartForecast';
 import { parseForecastString } from '../../utils';
+import { forecastCrud } from '../crud';
 
 /* ------------------------------------------------------------------ *
  *  Shared helpers & types                                             *
@@ -124,20 +128,43 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
   if (!question) {
     question = await getQuestionFromTaskId(ctx, taskId);
   } else {
+    let marketTokenIdToUse: string | undefined = undefined;
+    if (polymarketTokenId) {
+      const marketToken = await ctx.prisma.marketToken.findFirst({
+        where: { tokenId: polymarketTokenId },
+      });
+      if (!marketToken) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: `MarketToken with tokenId ${polymarketTokenId} not found.`,
+        });
+      }
+      marketTokenIdToUse = marketToken.id;
+    }
+
     await ctx.prisma.task.update({
       where: { id: taskId },
-      data: { question: question },
+      data: {
+        question: question,
+        historicalMarketTokenId: marketTokenIdToUse,
+      },
     });
   }
 
   let history: TimeSeriesPoint[]
   if (polymarketTokenId){
-    const histResp = await fetchPolymarketPricesHistory({ market: polymarketTokenId });
+    const histResp = await fetchPolymarketPricesHistory({ market: polymarketTokenId });  // TODO, replace this with the in house HistoricaPrice object
     if (!histResp?.success || !histResp.data)
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'Failed to fetch price history' });
 
     history = histResp.data ;
-    if (limit && history.length > limit) history = history.slice(-limit);
+    if (limit !== undefined && limit > 0) {
+      const now = new Date();
+      // Calculate the cutoff date: 'limit' days ago from now
+      const cutoffDate = new Date(now.getTime() - limit * 24 * 60 * 60 * 1000);
+      // Filter history to include only points from the last 'limit' days
+      history = history.filter(point => new Date(point.timestamp * 1000) >= cutoffDate);
+    }
     if (history.length === 0) return { question, polymarketTokenId, forecasts: [] };
   } else {
     history = Array.from({ length: (limit??0) + 1 }, (_, i) => ({
@@ -159,38 +186,22 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
           startDate,
           endDate,
         });
-
-        const createdForecast = await ctx.prisma.forecast.create({
-          data: {
-            prediction: parseForecastString(r.forecast) || -1,
-            timestamp: new Date(point.timestamp * 1000),
-            reasoningTrace: { forecastParams: { startDate, endDate } },
-            taskId: taskId,
-            usedData: {
-              create: r.articles?.map((article: any) => ({
-                dataItem: {
-                  create: {
-                    title: article.title,
-                    url: article.url || '',
-                    source: article.source_name || '',
-                  },
-                },
-                relevanceScore: article.score,
-              })) || [],
-            },
-          },
-        });
+        
+        const createdForecast = await forecastCrud.create({
+          taskId: taskId,
+          marketTokenId: polymarketTokenId,
+          usedDataItems: r.articles?.map((article: any) => ({
+            title: article.title,
+            url: article.url || '',
+            source: article.source_name || '',
+            relevanceScore: article.score,
+          })) || [],
+          prediction: parseForecastString(r.forecast) || -1,
+          timestamp: histDate,
+        })
 
         forecasts.push({
-          historicalDataPoint: point,
-          forecast: r.forecast,
-          search_results: { results: r.articles ?? [] },
-          persistedForecastId: createdForecast.id,
-        });
-
-        await ctx.prisma.task.update({
-          where: { id: taskId },
-          data: { hasForecasts: true },
+          createdForecast
         });
       } catch (err) {
         forecasts.push({
@@ -199,6 +210,7 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
           details: (err as Error).message,
           forecastParams: { startDate, endDate },
         });
+        console.log(`Error processing forecast:`, (err as Error).message);
       }
     }
 

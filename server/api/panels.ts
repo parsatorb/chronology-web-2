@@ -26,6 +26,11 @@ export const panelsRouter = router({
       const panels = await ctx.prisma.panel.findMany({
         include: {
           tasks: {
+            where: {
+              task: {
+                deletedAt: null,
+              },
+            },
             include: {
               task: true,
             },
@@ -43,8 +48,13 @@ export const panelsRouter = router({
         where: { id },
         include: {
           tasks: {
+            where: {
+              task: {
+                deletedAt: null,
+              },
+            },
             include: {
-              task: true,
+              task: true
             },
           },
         },

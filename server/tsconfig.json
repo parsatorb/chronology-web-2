@@ -3,7 +3,8 @@
   "compilerOptions": {
     "outDir": "../dist/server",
     "rootDir": ".",
-    "composite": true
+    "composite": true,
+    "inlineSources": true
   },
   "include": ["**/*.ts", "agent/index.ts"]
 }

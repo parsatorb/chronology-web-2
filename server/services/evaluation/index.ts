@@ -1,5 +1,3 @@
-#!/usr/bin/env ts-node
-
 import { evaluateTask } from './evaluate';
 import { Context } from '@server/trpc/core';
 
@@ -10,7 +8,7 @@ export async function runBatchEvaluation(context: Context) {
 
   const tasks = await prisma.task.findMany({
     where: {
-      historicalMarketId: {
+      historicalMarketTokenId: {
         not: null,
       },
     },
