@@ -1,13 +1,11 @@
-import { accuracyMetric, averagePrecisionMetric } from './accuracy';
-import { bettingProfitMetric } from './betting';
-import { brierScoreMetric } from './brier';
-import { eceScoreMetric } from './ece';
 import { BaseMetric } from './types';
+import { absoluteDifferenceMetric } from './difference';
 
 export const allMetrics: BaseMetric<any>[] = [
-  accuracyMetric,
-  averagePrecisionMetric,
-  bettingProfitMetric,
-  brierScoreMetric,
-  eceScoreMetric,
+  absoluteDifferenceMetric
+  // accuracyMetric,
+  // averagePrecisionMetric,
+  // bettingProfitMetric,
+  // brierScoreMetric,
+  // eceScoreMetric,
 ];

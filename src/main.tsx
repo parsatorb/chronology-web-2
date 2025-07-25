@@ -39,6 +39,8 @@ const getBaseUrl = () => 'http://localhost:5174';
 function Root() {
   const queryClient = getQueryClient();
   const [trpcClient] = React.useState(() =>
+    // TODO: Figure out why this is throwing a TS error after moving from App.tsx to main.tsx
+    // @ts-ignore
     createTRPCClient<AppRouter>({
       links: [
         httpBatchLink({

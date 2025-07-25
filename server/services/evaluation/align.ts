@@ -7,13 +7,14 @@ function getDay(date: Date): string {
   return date.toISOString().split('T')[0];
 }
 
+// TODO: pretty sloppy, make more robust
 export function alignData(
   forecasts: Forecast[],
   prices: HistoricalPrice[],
   granularity: AlignmentGranularity = 'daily'
 ): AlignedData[] {
   if (granularity !== 'daily') {
-    throw new Error(`Unsupported alignment granularity: ${granularity}`);
+    throw new Error(`Unsupported alignment granularity: ${granularity}`); // TODO: Support other granularities in the future
   }
 
   const pricesByDay = new Map<string, HistoricalPrice>();

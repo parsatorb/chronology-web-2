@@ -1,8 +1,7 @@
-import { PrismaClient, Eval } from '../../../generated/prisma';
+import { Eval } from '../../../generated/prisma';
 import { allMetrics } from './metrics';
 import { alignData } from './align';
-
-const prisma = new PrismaClient();
+import { Context } from '@server/trpc/core';
 
 /**
  * Evaluates a task by running its forecasts against a set of metrics.
@@ -16,11 +15,12 @@ const prisma = new PrismaClient();
  * @returns A promise that resolves to an array of created Eval objects.
  */
 export async function evaluateTask(
-  prisma: PrismaClient,
+  ctx: Context,
   taskId: string,
   providedStartDate?: Date,
   providedEndDate?: Date
 ): Promise<Eval[]> {
+  const prisma = ctx.prisma;
   console.log(`Starting evaluation for task ${taskId}...`);
 
   const task = await prisma.task.findUnique({
@@ -93,7 +93,13 @@ export async function evaluateTask(
       continue; // Skip to the next metric
     }
 
-    const score = metric.calculate(alignedData, metric.defaultParams);
+    const metricResult = metric.calculate(alignedData, metric.defaultParams);
+    if (!metricResult) {
+      console.warn(`Metric ${metric.name} returned null for task ${taskId}. Skipping.`);
+      continue; // Skip to the next metric
+    }
+
+    const score = metricResult.score;
 
     if (score !== null && typeof score === 'number') {
       const newEval = await prisma.eval.create({
@@ -103,10 +109,7 @@ export async function evaluateTask(
           score: score,
           startDate: startDate,
           endDate: endDate,
-          filters: {
-            numDataPoints: alignedData.length,
-            params: metric.defaultParams ? JSON.stringify(metric.defaultParams) : undefined,
-          },
+          params: metric.defaultParams ? metric.defaultParams : undefined,
         },
       });
       createdEvals.push(newEval);
@@ -117,3 +120,4 @@ export async function evaluateTask(
   console.log(`Finished evaluation for task ${taskId}. Created ${createdEvals.length} new evals.`);
   return createdEvals;
 }
+

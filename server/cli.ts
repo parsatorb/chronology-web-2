@@ -16,7 +16,7 @@ import { runBatchEvaluation } from './services/evaluation';
 import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
 
 import { populateHistoricalPrices } from './services/evaluation/populate';
-import { runBatchEvaluation } from './services/evaluation';
+import { runEvaluationService } from './services/evaluation';
 import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
 
 import { parseDateParameters } from './utils';
@@ -740,7 +740,7 @@ async function promptUser(context: Context) {
     /*                     Evaluate all command                          */
     /* ================================================================= */
     else if (lowerInput === 'evaluate-all' || lowerInput === 'ea') {
-      await runBatchEvaluation(context);
+      await runEvaluationService(context);
     }
     /* ================================================================= */
     /*                          Unknown command                          */

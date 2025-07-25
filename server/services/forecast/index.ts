@@ -153,7 +153,7 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
 
   let history: TimeSeriesPoint[]
   if (polymarketTokenId){
-    const histResp = await fetchPolymarketPricesHistory({ market: polymarketTokenId });  // TODO, replace this with the in house HistoricaPrice object
+    const histResp = await fetchPolymarketPricesHistory({ market: polymarketTokenId });  // TODO, replace this with the in-house HistoricaPrice object
     if (!histResp?.success || !histResp.data)
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'Failed to fetch price history' });
 
@@ -167,6 +167,7 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
     }
     if (history.length === 0) return { question, polymarketTokenId, forecasts: [] };
   } else {
+    // Generates a placeholder history with null prices for the last 'limit' days.
     history = Array.from({ length: (limit??0) + 1 }, (_, i) => ({
                   timestamp: Math.floor(new Date(Date.now() - i * 86400000).setHours(0, 0, 0, 0) / 1000),
                   price: null
@@ -177,7 +178,7 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
   for (const point of history) {
     const histDate = new Date(point.timestamp * 1000);
     const endDate   = formatDate(histDate);
-    const startDate = formatDate(new Date(histDate.getTime() - 30 * 24 * 60 * 60 * 1000));
+    const startDate = formatDate(new Date(histDate.getTime() - 30 * 24 * 60 * 60 * 1000)); // Use 30 days prior for information context
 
     try {
         const agent = await createAgent('forecast', ctx.config) as ForecastAgent;
@@ -187,7 +188,7 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
           endDate,
         });
         
-        const createdForecast = await forecastCrud.create({
+        const createdForecast = await forecastCrud(ctx).create({
           taskId: taskId,
           marketTokenId: polymarketTokenId,
           usedDataItems: r.articles?.map((article: any) => ({
