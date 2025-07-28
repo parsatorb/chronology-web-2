@@ -17,8 +17,8 @@ export interface BaseLLMConfig {
   model: string;
   temperature: number;
 }
-export interface OpenAIConfig extends BaseLLMConfig {}
-export interface AnthropicConfig extends BaseLLMConfig {}
+export interface OpenAIConfig extends BaseLLMConfig { }
+export interface AnthropicConfig extends BaseLLMConfig { }
 export interface OpenAICompatibleConfig extends BaseLLMConfig {
   baseURL?: string;
 }
@@ -129,11 +129,13 @@ const config: AppConfig = {
 
   tools: {
     news_search: {
-      apiUrl: process.env.NEWS_API_URL || "http://74.235.120.93:5001/search",
+      // apiUrl: process.env.NEWS_API_URL || "http://74.235.120.93:5001/search",
+      apiUrl: process.env.NEWS_API_URL || "http://mengyer.ddns.net:22444/search"
     },
 
     news_ranker: {
-      apiUrl: process.env.NEWS_API_URL || "http://74.235.120.93:5001/search",
+      // apiUrl: process.env.NEWS_API_URL || "http://74.235.120.93:5001/search",
+      apiUrl: process.env.NEWS_API_URL || "http://mengyer.ddns.net:22444/search",
       remove_duplicates:
         process.env.NEWS_RANKER_REMOVE_DUPLICATES !== "false",
       llmType: process.env.DEFAULT_LLM_PROVIDER || 'anthropic',
@@ -154,15 +156,15 @@ const config: AppConfig = {
       cx: process.env.GOOGLE_CUSTOM_SEARCH_CX || "",
     },
 
-  webpage_reader: {
-    enabled: true,
-    userAgentRotation: true,
-    browserHeaderSimulation: true,
-    referrerSpoofing: true,
-    retryOnFailure: true,
-    maxRetries: 3,
-    requestTimeout: 30000,
-  },
+    webpage_reader: {
+      enabled: true,
+      userAgentRotation: true,
+      browserHeaderSimulation: true,
+      referrerSpoofing: true,
+      retryOnFailure: true,
+      maxRetries: 3,
+      requestTimeout: 30000,
+    },
   },
 
   agent: {
