@@ -39,10 +39,9 @@ export const calibrationECE: BaseMetric<{ numBins?: number }> = {
         continue;
       }
       // ensure p in [0,1]
-      const clipped = Math.min(Math.max(p, 0), 1);
-      const idx = Math.min(Math.floor(clipped * B), B - 1);
+      const idx = Math.min(Math.floor(p * B), B - 1);
       bins[idx].count++;
-      bins[idx].sumPred += clipped;
+      bins[idx].sumPred += p;
       bins[idx].sumActual += y;
     }
 
