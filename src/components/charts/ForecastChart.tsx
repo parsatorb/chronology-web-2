@@ -118,7 +118,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
 
       {chartData.length > 0 && !isLoading ? (
         <div className="h-96 mb-6">
-          <h3 className="font-semibold mb-4 text-lg">Market Forecast Comparison</h3>
+          {/* <h3 className="font-semibold mb-4 text-lg">Market Forecast Comparison</h3> */}
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart 
               data={chartData}
@@ -150,7 +150,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
                 labelStyle={{ color: 'hsl(var(--foreground))', fontWeight: 'bold' }}
                 itemStyle={{ color: 'hsl(var(--foreground))' }}
               />
-              <Legend wrapperStyle={{ paddingTop: '20px' }} />
+              <Legend wrapperStyle={{ paddingTop: '50px' }} />
               
               <Line
                 type="monotone"

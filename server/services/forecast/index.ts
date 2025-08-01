@@ -177,8 +177,8 @@ export async function compareForecast(ctx: Context, taskId: string, polymarketTo
   const forecasts = [];
   for (const point of history) {
     const histDate = new Date(point.timestamp * 1000);
-    const endDate   = formatDate(histDate);
-    const startDate = formatDate(new Date(histDate.getTime() - 30 * 24 * 60 * 60 * 1000)); // Use 30 days prior for information context
+    const endDate   = histDate.toISOString();
+    const startDate = new Date(histDate.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString(); // Use 30 days prior for information context
 
     try {
         const agent = await createAgent('forecast', ctx.config) as ForecastAgent;

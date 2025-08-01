@@ -80,40 +80,44 @@ export function TaskView({ task, market }: TaskViewProps) {
 
   return (
     <div className="flex-1 min-w-0 p-4 md:p-6 rounded-lg">
-
-      <div className="space-y-4 mb-6 p-4 border rounded-lg bg-card shadow">
-        <div className="grid grid-cols-1 gap-4 items-end">
-          <div>
-            <label htmlFor="task-query-input" className="block text-sm font-medium mb-1 text-muted-foreground">Forecast Question</label>
-            <Input
-              id="task-query-input"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Enter your forecast question"
-              disabled={hasData}
-              onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
-            />
+      {!hasData && (
+        <div className="space-y-4 mb-6 p-4 border rounded-lg bg-card shadow">
+          <div className="grid grid-cols-1 gap-4 items-end">
+            <div>
+              <label htmlFor="task-query-input" className="block text-sm font-medium mb-1 text-muted-foreground">Forecast Question</label>
+              <Input
+                id="task-query-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Enter your forecast question"
+                onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
+              />
+            </div>
+            <div>
+              <label htmlFor="task-limit-input" className="block text-sm font-medium mb-1 text-muted-foreground">Number of days to analyze</label>
+              <Input
+                id="task-limit-input"
+                type="number"
+                value={limit}
+                onChange={(e) => setLimit(parseInt(e.target.value, 10) || 0)}
+                placeholder="e.g., 30"
+                onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
+              />
+            </div>
+              <Button onClick={handleSubmit} disabled={isLoading} className="w-full md:w-auto">
+                {isLoading ? 'Loading Forecast...' : 'Get Forecast'}
+              </Button>
           </div>
-          <div>
-            <label htmlFor="task-limit-input" className="block text-sm font-medium mb-1 text-muted-foreground">Number of days to analyze</label>
-            <Input
-              id="task-limit-input"
-              type="number"
-              value={limit}
-              onChange={(e) => setLimit(parseInt(e.target.value, 10) || 0)}
-              placeholder="e.g., 30"
-              disabled={hasData}
-              onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
-            />
-          </div>
-          {!hasData && (
-            <Button onClick={handleSubmit} disabled={isLoading} className="w-full md:w-auto">
-              {isLoading ? 'Loading Forecast...' : 'Get Forecast'}
-            </Button>
-          )}
         </div>
-      </div>
-      
+      )}
+      {hasData && (
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold mb-2">{task.question}</h2>
+        </div>
+      )}
+
+      {/* Render the ForecastChart component */}
+
       {/* ForecastChart now receives data, isLoading, and error as props */}
       <ForecastChart data={forecastData} isLoading={isLoading} error={error} />
 

@@ -45,7 +45,7 @@ model Task {
   agentId                 String
   historicalMarketToken   MarketToken? @relation(fields: [historicalMarketTokenId], references: [id], onDelete: Cascade)
   historicalMarketTokenId String?
-  question                String?
+  question                String
   hasForecasts            Boolean      @default(false)
   active                  Boolean      @default(true)
   fidelity                Int          @default(720) // in minutes, default is 12 hours

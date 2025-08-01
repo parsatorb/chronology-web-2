@@ -1,5 +1,7 @@
-import React, { useState } from "react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import React, { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useTRPC } from '@/utils/trpc';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import {
   Table,
   TableHeader,
@@ -7,7 +9,7 @@ import {
   TableHead,
   TableBody,
   TableCell,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   ResponsiveContainer,
   LineChart,
@@ -18,123 +20,102 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-} from "recharts";
+} from 'recharts';
 
-// Fake data for demonstration
-interface TimePoint {
-  timestamp: string;
-  mean: number;
-  sd: number;
-}
-interface AgentSeries {
-  name: string;
-  color: string;
-  data: TimePoint[];
-}
+const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F'];
 
 interface SummaryPageProps {
   metricType: string;
+  onAgentClick: (agentName: string) => void;
+  range: [Date, Date];
 }
-
-const fakeAgents: AgentSeries[] = [
-  {
-    name: "Agent A",
-    color: "#8884d8",
-    data: [
-      { timestamp: "2025-07-14", mean: 0.72, sd: 0.04 },
-      { timestamp: "2025-07-15", mean: 0.75, sd: 0.05 },
-      { timestamp: "2025-07-16", mean: 0.7, sd: 0.06 },
-      { timestamp: "2025-07-17", mean: 0.78, sd: 0.05 },
-      { timestamp: "2025-07-18", mean: 0.8, sd: 0.04 },
-      { timestamp: "2025-07-19", mean: 0.76, sd: 0.05 },
-      { timestamp: "2025-07-20", mean: 0.79, sd: 0.04 },
-    ],
-  },
-  {
-    name: "Agent B",
-    color: "#82ca9d",
-    data: [
-      { timestamp: "2025-07-14", mean: 0.65, sd: 0.03 },
-      { timestamp: "2025-07-15", mean: 0.68, sd: 0.04 },
-      { timestamp: "2025-07-16", mean: 0.7, sd: 0.05 },
-      { timestamp: "2025-07-17", mean: 0.72, sd: 0.04 },
-      { timestamp: "2025-07-18", mean: 0.74, sd: 0.03 },
-      { timestamp: "2025-07-19", mean: 0.71, sd: 0.04 },
-      { timestamp: "2025-07-20", mean: 0.73, sd: 0.03 },
-    ],
-  },
-];
 
 const SummaryPage: React.FC<SummaryPageProps> = ({
   metricType,
+  range,
 }) => {
-  // Visibility toggles per agent
-  const [visible, setVisible] = useState<Record<string, boolean>>(
-    fakeAgents.reduce((acc, a) => ({ ...acc, [a.name]: true }), {})
+  const trpc = useTRPC();
+
+  const { data: summary, isLoading: isLoadingSummary } = useQuery(
+    trpc.evaluation.getSummaryMetrics.queryOptions({
+      metricType,
+      dateRange: {
+        from: range[0].toISOString(),
+        to: range[1].toISOString(),
+      },
+    }),
   );
 
-  // Compute aggregate metrics (using 'mean' & 'sd' here regardless of metricType)
-  const totalAgents = fakeAgents.length;
-  const latestValues = fakeAgents.map((a) => a.data[a.data.length - 1]);
-  const avgMean = (
-    latestValues.reduce((sum, t) => sum + t.mean, 0) / totalAgents
-  ).toFixed(2);
-  const avgSd = (
-    latestValues.reduce((sum, t) => sum + t.sd, 0) / totalAgents
-  ).toFixed(2);
+  const { data: agents, isLoading: isLoadingAgents } = useQuery(
+    trpc.evaluation.getMultiAgentEvaluations.queryOptions({
+      metricType,
+      dateRange: {
+        from: range[0].toISOString(),
+        to: range[1].toISOString(),
+      },
+    }),
+  );
 
-  // Prepare data for the chart
-  const allTimestamps = [
-    ...new Set(fakeAgents.flatMap((a) => a.data.map((d) => d.timestamp))),
-  ].sort();
+  const [visible, setVisible] = useState<Record<string, boolean>>({});
 
-  const chartData = allTimestamps.map((timestamp) => {
-    const pointData: { timestamp: string; [key: string]: any } = {
-      timestamp,
-    };
-    for (const agent of fakeAgents) {
-      const agentDataPoint = agent.data.find(
-        (d) => d.timestamp === timestamp
-      );
-      if (agentDataPoint) {
-        pointData[`${agent.name}_mean`] = agentDataPoint.mean;
-        pointData[`${agent.name}_range`] = [
-          agentDataPoint.mean - agentDataPoint.sd,
-          agentDataPoint.mean + agentDataPoint.sd,
-        ];
+  const chartData = useMemo(() => {
+    if (!agents) return [];
+    const allTimestamps = [
+      ...new Set(agents.flatMap((a) => a.timeSeries.map((d) => d.timestamp))),
+    ].sort();
+
+    return allTimestamps.map((timestamp) => {
+      const pointData: { timestamp: string; [key: string]: any } = {
+        timestamp,
+      };
+      for (const agent of agents) {
+        const agentDataPoint = agent.timeSeries.find(
+          (d) => d.timestamp === timestamp,
+        );
+        if (agentDataPoint) {
+          pointData[`${agent.name}_mean`] = agentDataPoint.mean;
+          pointData[`${agent.name}_range`] = [
+            agentDataPoint.mean - agentDataPoint.sd,
+            agentDataPoint.mean + agentDataPoint.sd,
+          ];
+        }
       }
-    }
-    return pointData;
-  });
+      return pointData;
+    });
+  }, [agents]);
+
+  if (isLoadingSummary || isLoadingAgents) {
+    return <div>Loading...</div>;
+  }
 
   return (
     <div className="flex flex-col h-full bg-background">
       <main className="p-6 flex-1 overflow-auto">
         <h1 className="text-2xl font-bold mb-4">Summary</h1>
 
-        {/* Metrics cards */}
         <div className="grid grid-cols-3 gap-4 mb-8">
           <Card>
             <CardHeader>
               <CardTitle>Total Agents</CardTitle>
             </CardHeader>
-            <CardContent>{totalAgents}</CardContent>
+            <CardContent>{agents?.length || 0}</CardContent>
           </Card>
           <Card>
             <CardHeader>
               <CardTitle>Average {metricType}</CardTitle>
             </CardHeader>
-            <CardContent>{avgMean}</CardContent>
+            <CardContent>
+              {summary?.averageScore?.toFixed(2) || 'N/A'}
+            </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>{metricType} Std Dev</CardTitle>
+              <CardTitle>Best Agent</CardTitle>
             </CardHeader>
-            <CardContent>{avgSd}</CardContent>
+            <CardContent>{summary?.bestAgent?.name || 'N/A'}</CardContent>
           </Card>
         </div>
 
-        {/* Line chart with shaded SD */}
         <div className="h-80 mb-8 bg-card p-4 rounded-2xl shadow">
           <ResponsiveContainer>
             <LineChart data={chartData}>
@@ -144,32 +125,31 @@ const SummaryPage: React.FC<SummaryPageProps> = ({
               <Tooltip />
               <Legend />
 
-              {fakeAgents.map((agent) =>
-                visible[agent.name] ? (
+              {agents?.map((agent, index) =>
+                visible[agent.name] ?? true ? (
                   <React.Fragment key={agent.name}>
                     <Line
                       type="monotone"
                       dataKey={`${agent.name}_mean`}
-                      stroke={agent.color}
+                      stroke={COLORS[index % COLORS.length]}
                       name={`${agent.name} Mean`}
                       dot={false}
                     />
                     <Area
                       type="monotone"
                       dataKey={`${agent.name}_range`}
-                      fill={agent.color}
+                      fill={COLORS[index % COLORS.length]}
                       strokeWidth={0}
                       fillOpacity={0.2}
                       name={`${agent.name} ±1SD`}
                     />
                   </React.Fragment>
-                ) : null
+                ) : null,
               )}
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        {/* Agent visibility toggles and list */}
         <Table>
           <TableHeader>
             <TableRow>
@@ -180,36 +160,26 @@ const SummaryPage: React.FC<SummaryPageProps> = ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {fakeAgents.map((agent) => {
-              const latest = agent.data[agent.data.length - 1];
-              return (
-                <TableRow key={agent.name}>
-                  <TableCell>
-                    <input
-                      type="checkbox"
-                      checked={visible[agent.name]}
-                      onChange={() =>
-                        setVisible((v) => ({
-                          ...v,
-                          [agent.name]: !v[agent.name],
-                        }))
-                      }
-                      className="accent-primary"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <a
-                      href={`/agents/${agent.name}`}
-                      className="text-primary hover:underline"
-                    >
-                      {agent.name}
-                    </a>
-                  </TableCell>
-                  <TableCell>{latest.mean.toFixed(2)}</TableCell>
-                  <TableCell>{latest.sd.toFixed(2)}</TableCell>
-                </TableRow>
-              );
-            })}
+            {agents?.map((agent) => (
+              <TableRow key={agent.agentId}>
+                <TableCell>
+                  <input
+                    type="checkbox"
+                    checked={visible[agent.name] ?? true}
+                    onChange={() =>
+                      setVisible((v) => ({
+                        ...v,
+                        [agent.name]: !(v[agent.name] ?? true),
+                      }))
+                    }
+                    className="accent-primary"
+                  />
+                </TableCell>
+                <TableCell>{agent.name}</TableCell>
+                <TableCell>{agent.averageScore.toFixed(2)}</TableCell>
+                <TableCell>{agent.stdDev.toFixed(2)}</TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </main>

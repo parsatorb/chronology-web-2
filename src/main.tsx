@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
 import App from './App';
 import './index.css';
 import { AdminView } from '@/components/admin/AdminView';
+import TaskPage from '@/components/evaluation/TaskPage';
 import { Provider } from 'react-redux';
 import { store } from '@/store/store';
 import { ThemeHandler } from '@/components/layout/ThemeHandler';
@@ -70,6 +71,7 @@ ReactDOM.createRoot(document.getElementById('app')!).render(
         <Route element={<Root />}>
           <Route path="/" element={<App />} />
           <Route path="/admin" element={<AdminView />} />
+          <Route path="/admin/task/:taskId" element={<TaskPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

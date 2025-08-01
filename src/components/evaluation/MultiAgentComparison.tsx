@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useTRPC } from '@/utils/trpc';
 import {
   Table,
   TableHeader,
@@ -6,7 +8,7 @@ import {
   TableHead,
   TableBody,
   TableCell,
-} from "@/components/ui/table";
+} from '@/components/ui/table';
 import {
   ResponsiveContainer,
   LineChart,
@@ -17,102 +19,86 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-} from "recharts";
+} from 'recharts';
 
-// Fake data interfaces
-interface TimePoint {
-  timestamp: string;
-  mean: number;
-  sd: number;
-}
-interface HistoricalPoint {
-  timestamp: string;
-  price: number;
-}
+const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F'];
 
 interface MultiAgentComparisonPageProps {
   metricType: string;
+  onAgentClick: (agentName: string) => void;
+  range: [Date, Date];
 }
 
-// Fake agents data
-const fakeAgents = [
-  {
-    name: "Agent A",
-    color: "#8884d8",
-    data: [
-      { timestamp: "2025-07-14", mean: 0.72, sd: 0.04 },
-      { timestamp: "2025-07-15", mean: 0.75, sd: 0.05 },
-      { timestamp: "2025-07-16", mean: 0.7, sd: 0.06 },
-      { timestamp: "2025-07-17", mean: 0.78, sd: 0.05 },
-      { timestamp: "2025-07-18", mean: 0.8, sd: 0.04 },
-      { timestamp: "2025-07-19", mean: 0.76, sd: 0.05 },
-      { timestamp: "2025-07-20", mean: 0.79, sd: 0.04 },
-    ] as TimePoint[],
-  },
-  {
-    name: "Agent B",
-    color: "#82ca9d",
-    data: [
-      { timestamp: "2025-07-14", mean: 0.65, sd: 0.03 },
-      { timestamp: "2025-07-15", mean: 0.68, sd: 0.04 },
-      { timestamp: "2025-07-16", mean: 0.7, sd: 0.05 },
-      { timestamp: "2025-07-17", mean: 0.72, sd: 0.04 },
-      { timestamp: "2025-07-18", mean: 0.74, sd: 0.03 },
-      { timestamp: "2025-07-19", mean: 0.71, sd: 0.04 },
-      { timestamp: "2025-07-20", mean: 0.73, sd: 0.03 },
-    ] as TimePoint[],
-  },
-];
-
-// Fake historical market data
-const fakeHistorical: HistoricalPoint[] = [
-  { timestamp: "2025-07-14", price: 0.7 },
-  { timestamp: "2025-07-15", price: 0.74 },
-  { timestamp: "2025-07-16", price: 0.72 },
-  { timestamp: "2025-07-17", price: 0.77 },
-  { timestamp: "2025-07-18", price: 0.79 },
-  { timestamp: "2025-07-19", price: 0.75 },
-  { timestamp: "2025-07-20", price: 0.78 },
-];
-
-const MultiAgentComparisonPage: React.FC<MultiAgentComparisonPageProps> = () => {
-  const [selectedAgents, setSelectedAgents] = useState<string[]>(
-    fakeAgents.map((a) => a.name)
+const MultiAgentComparisonPage: React.FC<MultiAgentComparisonPageProps> = ({
+  metricType,
+  onAgentClick,
+  range,
+}) => {
+  const trpc = useTRPC();
+  const { data: agents, isLoading } = useQuery(
+    trpc.evaluation.getMultiAgentEvaluations.queryOptions({
+      metricType,
+      dateRange: {
+        from: range[0].toISOString(),
+        to: range[1].toISOString(),
+      },
+    }),
   );
+
+  const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
+
+  useMemo(() => {
+    if (agents) {
+      setSelectedAgents(agents.map((a) => a.name));
+    }
+  }, [agents]);
 
   const toggleAgent = (name: string) => {
     setSelectedAgents((prev) =>
       prev.includes(name)
         ? prev.filter((n) => n !== name)
-        : [...prev, name]
+        : [...prev, name],
     );
   };
 
-  // Compute metrics for table
-  const agentMetrics = fakeAgents
-    .filter((a) => selectedAgents.includes(a.name))
-    .map((a) => {
-      const mean =
-        a.data.reduce((sum, p) => sum + p.mean, 0) / a.data.length;
-      const sd =
-        a.data.reduce((sum, p) => sum + p.sd, 0) / a.data.length;
-      return {
-        name: a.name,
-        mean: +mean.toFixed(2),
-        sd: +sd.toFixed(2),
-        evals: a.data.length,
+  const chartData = useMemo(() => {
+    if (!agents) return [];
+    const allTimestamps = [
+      ...new Set(agents.flatMap((a) => a.timeSeries.map((d) => d.timestamp))),
+    ].sort();
+
+    return allTimestamps.map((timestamp) => {
+      const pointData: { timestamp: string; [key: string]: any } = {
+        timestamp,
       };
+      for (const agent of agents) {
+        const agentDataPoint = agent.timeSeries.find(
+          (d) => d.timestamp === timestamp,
+        );
+        if (agentDataPoint) {
+          pointData[`${agent.name}_mean`] = agentDataPoint.mean;
+          pointData[`${agent.name}_range`] = [
+            agentDataPoint.mean - agentDataPoint.sd,
+            agentDataPoint.mean + agentDataPoint.sd,
+          ];
+        }
+      }
+      return pointData;
     });
+  }, [agents]);
+
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
 
   return (
     <div className="flex flex-col h-full bg-background">
       <main className="p-6 flex-1 overflow-auto">
         <h1 className="text-2xl font-bold mb-4">Multi-Agent Comparison</h1>
 
-        {/* Agent multi-select */}
         <div className="mb-6">
           <label className="font-medium mr-2 text-foreground">Agents:</label>
-          {fakeAgents.map((agent) => (
+          {agents?.map((agent) => (
             <label key={agent.name} className="inline-flex items-center mr-4 text-foreground">
               <input
                 type="checkbox"
@@ -125,54 +111,40 @@ const MultiAgentComparisonPage: React.FC<MultiAgentComparisonPageProps> = () => 
           ))}
         </div>
 
-        {/* Chart */}
         <div className="h-80 mb-8 bg-card p-4 rounded-2xl shadow">
           <ResponsiveContainer>
-            <LineChart>
+            <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="timestamp" />
               <YAxis />
               <Tooltip />
               <Legend />
 
-              {/* Historical price */}
-              <Line
-                type="monotone"
-                dataKey="price"
-                data={fakeHistorical}
-                name="Historical Price"
-                stroke="var(--foreground)"
-                strokeDasharray="3 3"
-              />
-
-              {fakeAgents.map((agent) =>
+              {agents?.map((agent, index) =>
                 selectedAgents.includes(agent.name) ? (
                   <React.Fragment key={agent.name}>
                     <Line
                       type="monotone"
-                      dataKey="mean"
-                      data={agent.data}
+                      dataKey={`${agent.name}_mean`}
                       name={`${agent.name} Mean`}
-                      stroke={agent.color}
+                      stroke={COLORS[index % COLORS.length]}
                       dot={false}
                     />
                     <Area
                       type="monotone"
-                      dataKey={(d: TimePoint) => [d.mean - d.sd, d.mean + d.sd]}
-                      data={agent.data}
+                      dataKey={`${agent.name}_range`}
                       name={`${agent.name} ±1SD`}
                       stroke="transparent"
-                      fill={agent.color}
+                      fill={COLORS[index % COLORS.length]}
                       fillOpacity={0.2}
                     />
                   </React.Fragment>
-                ) : null
+                ) : null,
               )}
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        {/* Metrics table */}
         <Table>
           <TableHeader>
             <TableRow>
@@ -183,14 +155,16 @@ const MultiAgentComparisonPage: React.FC<MultiAgentComparisonPageProps> = () => 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {agentMetrics.map((m) => (
-              <TableRow key={m.name}>
-                <TableCell>{m.name}</TableCell>
-                <TableCell>{m.mean.toFixed(2)}</TableCell>
-                <TableCell>{m.sd.toFixed(2)}</TableCell>
-                <TableCell>{m.evals}</TableCell>
-              </TableRow>
-            ))}
+            {agents
+              ?.filter((a) => selectedAgents.includes(a.name))
+              .map((agent) => (
+                <TableRow key={agent.agentId} >
+                  <TableCell>{agent.name}</TableCell>
+                  <TableCell>{agent.averageScore.toFixed(2)}</TableCell>
+                  <TableCell>{agent.stdDev.toFixed(2)}</TableCell>
+                  <TableCell>{agent.timeSeries.length}</TableCell>
+                </TableRow>
+              ))}
           </TableBody>
         </Table>
       </main>

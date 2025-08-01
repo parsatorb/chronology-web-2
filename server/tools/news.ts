@@ -15,7 +15,7 @@ export default class NewsSearchTool extends BaseTool {
     super(config);
     this.name = 'news_search';
     this.description = 'Search for news articles based on a query and date range';
-    this.apiUrl = config.apiUrl || 'http://74.235.120.93:5001/search';
+    this.apiUrl = config.apiUrl;
   }
 
   /**

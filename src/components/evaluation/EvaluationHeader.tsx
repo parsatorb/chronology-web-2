@@ -1,6 +1,8 @@
 import { FC, ChangeEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { Home } from "lucide-react";
+import { useTRPC } from "@/utils/trpc";
+import { useQuery } from "@tanstack/react-query";
 
 interface EvaluationHeaderProps {
   value: [Date, Date];
@@ -12,8 +14,6 @@ interface EvaluationHeaderProps {
   availablePages?: string[];
 }
 
-const metrics = ["Brier Score", "Accuracy", "ECE Score", "Betting Profit"];
-
 const EvaluationHeader: FC<EvaluationHeaderProps> = ({
   value,
   onChange,
@@ -23,10 +23,10 @@ const EvaluationHeader: FC<EvaluationHeaderProps> = ({
   onPageChange,
   availablePages,
 }) => {
+  const trpc = useTRPC();
+  const { data: metrics } = useQuery(trpc.evaluation.getAvailableMetricTypes.queryOptions());
+
   const [start, end] = value;
-  const [selectedMetric, setSelectedMetric] = useState<string>(
-    metricType || metrics[0]
-  );
 
   const handleStartChange = (e: ChangeEvent<HTMLInputElement>) => {
     const newStart = new Date(e.target.value);
@@ -40,7 +40,6 @@ const EvaluationHeader: FC<EvaluationHeaderProps> = ({
 
   const handleMetricChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const m = e.target.value;
-    setSelectedMetric(m);
     onMetricChange?.(m);
   };
 
@@ -105,11 +104,11 @@ const EvaluationHeader: FC<EvaluationHeaderProps> = ({
           </label>
           <select
             id="metric-select"
-            value={selectedMetric}
+            value={metricType}
             onChange={handleMetricChange}
             className="border border-border rounded px-2 py-1 bg-muted text-muted-foreground"
           >
-            {metrics.map((m) => (
+            {metrics?.map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>

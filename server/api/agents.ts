@@ -1,7 +1,7 @@
 import { z } from 'zod/v4';
 import { TRPCError } from '@trpc/server';
 import { router, procedure } from '../trpc/core';
-import { sanitizeAndSortJSON } from '@server/utils';
+import { findOrCreateAgent } from '../services/crud/agents';
 
 export const agentsRouter = router({
   getById: procedure
@@ -31,28 +31,7 @@ export const agentsRouter = router({
     )
     .mutation(async ({ input, ctx }) => { // Mutation is POST
       const { name, hyperparameters, description } = input;
-
-      // Try to find an existing agent by name and hyperparameters
-      const existingAgent = await ctx.prisma.agent.findFirst({
-        where: {
-          name,
-          hyperparameters: {equals: sanitizeAndSortJSON(hyperparameters)},
-        },
-      });
-
-      if (existingAgent) {
-        return existingAgent;
-      }
-
-      // If not found, create a new agent
-      const newAgent = await ctx.prisma.agent.create({
-        data: {
-          name: name,
-          hyperparameters: sanitizeAndSortJSON(hyperparameters),
-          description: description,
-        },
-      });
-      return newAgent;
+      return findOrCreateAgent(ctx, name, hyperparameters, description);
     }),
 
   getAll: procedure

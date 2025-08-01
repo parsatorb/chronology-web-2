@@ -1,50 +1,5 @@
 # Guidelines.md
 
-This file provides guidance when working with code in this repository.
-
-## Development Commands
-
-### Setup
-```bash
-npm install
-cp .env.sample .env  # Configure environment variables
-npx prisma format
-npx prisma db push
-npx prisma generate client
-```
-
-### Development
-```bash
-npm run dev              # Start both frontend and backend in development mode
-npm run dev:frontend     # Start only frontend (Vite dev server)
-npm run dev:backend      # Start only backend (nodemon + ts-node)
-```
-
-### Building & Production
-```bash
-npm run build            # Build frontend for production
-npm run build:backend    # Build backend TypeScript
-npm run start            # Start production server
-```
-
-### Code Quality & Testing
-```bash
-npm run lint            # Run ESLint with auto-fix
-npm test               # Run Jest test suite with coverage
-```
-
-### Database
-```bash
-npm run prisma:seed     # Seed database with initial data
-npx prisma studio       # Open Prisma Studio for database management
-```
-
-### CLI & Evaluation
-```bash
-npm run cli             # Start interactive CLI for agent commands
-npm run eval:run        # Run evaluation service
-```
-
 ## Architecture Overview
 
 This is a full-stack LLM-powered forecasting application with a React frontend and Node.js backend.

@@ -6,7 +6,7 @@ import type { AlignedData, BaseMetric, MetricResult } from './types';
  * A score of 1 means the prediction was exactly correct, and 0 means it was completely off (e.g., 0 vs 1).
  */
 export const absoluteDifferenceMetric: BaseMetric<Record<string, never>> = {
-  name: 'absoluteDifferenceMetric',
+  name: 'Absolute Difference',
   description: '1 minus the absolute difference between the forecast prediction and the final outcome.',
   calculate: (
     alignedData: AlignedData[],
@@ -34,12 +34,12 @@ export const absoluteDifferenceMetric: BaseMetric<Record<string, never>> = {
     ).filter(value => value !== null);
 
     if (results.length === 0) {
-        console.warn('No valid results found for absoluteDifferenceMetric.');
+        console.warn('No valid results found for Absolute Difference.');
         return null; // No valid results to return
     }
 
     if (results.length > 1) {
-        console.warn(`Multiple results found for absoluteDifferenceMetric, returning the last value.`);
+        console.warn(`Multiple results found for Absolute Difference, returning the last value.`);
     }
 
     return {

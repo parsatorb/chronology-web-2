@@ -2,14 +2,14 @@ import { z } from 'zod/v4';
 import { TRPCError } from '@trpc/server'; // Import TRPCError
 import { router, procedure } from '../trpc/core';
 import { AppConfig, BaseLLMConfig } from '../config/default';
-import { agentsRouter } from './agents';
+import { findOrCreateAgent } from '../services/crud/agents';
 
 export const taskRouter = router({
   create: procedure
     .input(
       z.object({
         name: z.string().min(1),
-        question: z.string().optional(),
+        question: z.string(),
         agentId: z.uuid().optional(),
         panelId: z.string().optional(),
       }),
@@ -43,12 +43,12 @@ export const taskRouter = router({
           });
         }
 
-        // Lol this is really bad form. TODO: Create Service layer and seperate business and API routing
-        const agent = await agentsRouter.createCaller(ctx).findOrCreate({
-          name: defaultModelName,
-          hyperparameters: appConfig as any,
-          description: `Auto-created agent for default LLM provider: ${defaultProvider} and Model:  ${defaultModelName}.`,
-        });
+        const agent = await findOrCreateAgent(
+          ctx,
+          defaultModelName,
+          appConfig as any,
+          `Auto-created agent for default LLM provider: ${defaultProvider} and Model:  ${defaultModelName}.`,
+        );
         finalAgentId = agent.id;
       }
 

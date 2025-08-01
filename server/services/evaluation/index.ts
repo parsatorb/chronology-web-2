@@ -2,6 +2,10 @@ import { Task, Forecast } from '../../../generated/prisma';
 import { evaluateTask } from './evaluate';
 import { forecastCrud } from '@server/services/crud';
 import { Context } from '@server/trpc/core';
+import { AgentType, createAgent, ForecastAgent } from '@server/agent';
+import { parseForecastString } from '@server/utils';
+import { prev } from 'cheerio/dist/commonjs/api/traversing';
+import { AppConfig } from '@server/config/default';
 
 /**
  * Main service function that runs both forecast generation and evaluation creation
@@ -28,7 +32,7 @@ export async function runEvaluationService(ctx: Context): Promise<void> {
     for (const task of activeTasks) {
       try {
         // Generate forecasts if needed
-        await generateForecastsForTask(ctx, task);
+        // await generateForecastsForTask(ctx, task);
         
         // Create evaluations for missing days
         await createEvaluationsForTask(ctx, task);
@@ -78,12 +82,38 @@ async function generateForecastsForTask(
       orderBy: { timestamp: 'desc' }
     });
 
+    if (!lastForecast) {
+      console.log(`No previous forecasts found for task ${task.id}, cannot generate new forecasts`);
+      return;
+    }
+
+    // Fetch agent that was used for the last forecast
+    const agentRecord = await prisma.agent.findUnique({
+      where: { id: task.agentId },
+    });
+
+    if (!agentRecord) {
+      throw new Error(`Agent with ID ${task.agentId} not found for task ${task.id}`);
+    }
+
+    const agentParams = agentRecord.hyperparameters as AppConfig || {};
+    const agent = await createAgent(agentRecord.name as AgentType, agentParams) as ForecastAgent;
+
+    let prevStartDate: Date;
+    const prevForecastParams = (lastForecast.reasoningTrace as any).forecastParams || {};
+    if (prevForecastParams.startDate) {
+      prevStartDate = new Date(prevForecastParams.startDate);
+    } else {
+      // Default to start of the day of the last forecast
+      prevStartDate = startOfDay(lastForecast.timestamp);
+    }
+    
     const now = new Date();
     if (!lastForecast) {
       throw new Error(`No forecasts found for task ${task.id}. This function is not meant to create forecasts for the first time, merely keep them up to date`);
     }
-    const lastForecastTime = lastForecast.timestamp;
-    const timeSinceLastForecast = now.getTime() - lastForecastTime.getTime();
+    const lastEndDate = lastForecast.timestamp;
+    const timeSinceLastForecast = now.getTime() - lastEndDate.getTime();
     const fidelityMs = task.fidelity * 60 * 1000; // Convert minutes to milliseconds
     
     const periodsElapsed = Math.floor(timeSinceLastForecast / fidelityMs);
@@ -97,17 +127,32 @@ async function generateForecastsForTask(
     
     const forecastService = forecastCrud(ctx);
     
+    // Fetch agent that was used for the last forecast
     // Generate forecasts for each elapsed period
     for (let i = 1; i <= periodsElapsed; i++) {
-      const forecastTime = new Date(lastForecastTime.getTime() + (i * fidelityMs));
-      
+      const forecastTime = new Date(lastEndDate.getTime() + (i * fidelityMs));
+      const startDate = new Date(prevStartDate.getTime() + (i * fidelityMs));
+
       try {
+        
+        
+        const r = await agent.process(task.question, {
+          ...prevForecastParams,
+          startDate: startDate.toISOString(),
+          endDate: forecastTime.toDateString(),
+        });
+
         await forecastService.create({
           taskId: task.id,
           marketTokenId: task.historicalMarketTokenId,
-          prediction: -1, // This will be replaced by actual forecast logic
+          prediction: parseForecastString(r.forecast) || -1,
           timestamp: forecastTime,
-          usedDataItems: []
+           usedDataItems: r.articles?.map((article: any) => ({
+            title: article.title,
+            url: article.url || '',
+            source: article.source_name || '',
+            relevanceScore: article.score,
+          })) || [],
         });
         
         console.log(`Created forecast for task ${task.id} at ${forecastTime.toISOString()}`);

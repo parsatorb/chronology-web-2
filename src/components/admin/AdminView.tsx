@@ -1,11 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AgentsListPage from '../evaluation/AgentsList';
 import AgentDetailPage from '../evaluation/AgentDetail';
 import SummaryPage from '../evaluation/SummaryPage';
 import MultiAgentComparisonPage from '../evaluation/MultiAgentComparison';
 import EvaluationHeader from '../evaluation/EvaluationHeader';
+import { useAppDispatch, useAppSelector } from '@/hooks/redux';
+import {
+  setActivePage,
+  setMetricType,
+  setRange,
+} from '@/store/features/admin/adminUiSlice';
 
-// Define pages and their corresponding components
 const pages = (props: any) => ({
   'Multi-Agent Comparison': <MultiAgentComparisonPage {...props} />,
   'Agent Detail': <AgentDetailPage {...props} />,
@@ -21,18 +27,45 @@ export const pageNames = [
 ];
 
 export const AdminView: React.FC = () => {
-  const [activePage, setActivePage] = useState(pageNames[0]);
-  const [range, setRange] = useState<[Date, Date]>([
-    new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-    new Date(),
-  ]);
-  const [metricType, setMetricType] = useState<string>("Brier Score");
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+
+  const { activePage, range: rangeISO, metricType } = useAppSelector(
+    (state) => state.adminUi,
+  );
+
+  const range: [Date, Date] = [
+    new Date(rangeISO[0]),
+    new Date(rangeISO[1]),
+  ];
+
+  const handleAgentClick = (agentId: string) => {
+    navigate(`/admin/agent/${agentId}`);
+  };
+
+  const handleTaskClick = (taskId: string) => {
+    navigate(`/admin/task/${taskId}`);
+  };
+
+  const onRangeChange = (newRange: [Date, Date]) => {
+    dispatch(setRange(newRange));
+  };
+
+  const onMetricChange = (newMetric: string) => {
+    dispatch(setMetricType(newMetric));
+  };
+
+  const onPageChange = (newPage: string) => {
+    dispatch(setActivePage(newPage));
+  };
 
   const pageProps = {
     range,
-    onRangeChange: setRange,
+    onRangeChange,
     metricType,
-    onMetricChange: setMetricType,
+    onMetricChange,
+    onAgentClick: handleAgentClick,
+    onTaskClick: handleTaskClick,
   };
 
   const renderedPages = pages(pageProps);
@@ -41,11 +74,11 @@ export const AdminView: React.FC = () => {
     <div className="flex flex-col h-screen">
       <EvaluationHeader
         value={range}
-        onChange={setRange}
+        onChange={onRangeChange}
         metricType={metricType}
-        onMetricChange={setMetricType}
+        onMetricChange={onMetricChange}
         page={activePage}
-        onPageChange={setActivePage}
+        onPageChange={onPageChange}
         availablePages={pageNames}
       />
       <div className="flex-1 overflow-auto">
