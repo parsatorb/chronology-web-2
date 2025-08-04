@@ -8,7 +8,7 @@ type Task = RouterOutputs['tasks']['getAll'][number];
 
 interface EditableTaskNameProps {
   task: Task;
-  panel_id: string;
+  panel_id?: string;
 }
 
 export function EditableTaskName({ task, panel_id }: EditableTaskNameProps) {

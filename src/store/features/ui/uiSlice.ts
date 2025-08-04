@@ -1,9 +1,11 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Theme } from '@/themes/types';
 import { RouterOutputs } from '@/shared/types/Router.types';
+import { Articles } from '@/components/charts/ForecastChart';
+import { ChartDataPoint } from '@/components/charts/ForecastChart';
 
 export type PanelViewMode = 'window' | 'list' | 'grid';
-type PanelTask = RouterOutputs['panels']['getAll'][number]['tasks'][number];
+type Task = RouterOutputs['tasks']['getAll'][number];
 
 export interface WindowLayout {
   x: number;
@@ -15,10 +17,12 @@ export interface WindowLayout {
 interface UiState {
   selectedPanelId: string | null;
   panelViewMode: PanelViewMode;
-  selectedTask: string | null; // New field for selected task
+  selectedTask: Task | null; // New field for selected task
   testMode: boolean;
   theme: Theme;
   windowLayouts: Record<string, Record<string, WindowLayout>>; // panelId -> taskId -> layout
+  hoveredArticles: Articles[];
+  hoveredChartValues: { date: string; forecastValue?: number; historicalPrice?: number } | null;
 }
 
 const getInitialState = (): UiState => {
@@ -34,6 +38,8 @@ const getInitialState = (): UiState => {
     testMode: storedTestMode === 'true', // Convert string to boolean
     theme: storedTheme as Theme || 'black', // Default to light theme if not set
     windowLayouts: storedWindowLayouts ? JSON.parse(storedWindowLayouts) : {},
+    hoveredArticles: [],
+    hoveredChartValues: null,
   };
 };
 
@@ -64,16 +70,14 @@ const uiSlice = createSlice({
       state.theme = action.payload;
       localStorage.setItem('theme', action.payload);
     },
-    selectTask: (state, action: PayloadAction<PanelTask>) => {
-      state.selectedTask = action.payload.task.id;
-      state.selectedPanelId = action.payload.panelId
+    selectTask: (state, action: PayloadAction<Task>) => {
+      state.selectedTask = action.payload;
     },
     deselectTasks: (state) => {
       state.selectedTask = null;
-      state.selectedPanelId = null;
     },
     unselectTaskIfDeleted: (state, action: PayloadAction<string>) => {
-      if (state.selectedTask === action.payload) {
+      if (state.selectedTask?.id === action.payload) {
         state.selectedTask = null;
       }
     },
@@ -95,8 +99,12 @@ const uiSlice = createSlice({
         localStorage.setItem('windowLayouts', JSON.stringify(state.windowLayouts));
       }
     },
+    setHoveredData: (state, action: PayloadAction<{ articles: Articles[], values: { date: string; forecastValue?: number; historicalPrice?: number } | null }>) => {
+      state.hoveredArticles = action.payload.articles;
+      state.hoveredChartValues = action.payload.values;
+    },
   },
 });
 
-export const { selectPanel, setPanelViewMode, toggleTestMode, setTheme, selectTask, deselectTasks, unselectTaskIfDeleted, setWindowLayout, deleteWindowLayoutForTask } = uiSlice.actions;
+export const { selectPanel, setPanelViewMode, toggleTestMode, setTheme, selectTask, deselectTasks, unselectTaskIfDeleted, setWindowLayout, deleteWindowLayoutForTask, setHoveredData } = uiSlice.actions;
 export default uiSlice.reducer;

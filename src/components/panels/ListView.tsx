@@ -3,20 +3,19 @@ import { useAppSelector } from '@/hooks/redux';
 import { useTRPC } from '@/utils/trpc';
 import { RouterOutputs } from '@/shared/types/Router.types';
 import { useQuery } from '@tanstack/react-query';
-import TelemetryView from '../tasks/TelemetryView';
+import { ReasoningView } from '../tasks/ReasoningView';
 import PolymarketGrid from '../tasks/PolymarketGrid';
 import { useState } from 'react';
 import { PolymarketMarket } from '@/shared/types/PolymarketEventSearch.types';
-import { EditableTaskName } from '../ui/EditableTaskName';
 
 type Panel = RouterOutputs['panels']['getAll'][number];
 
 interface ListViewProps {
-  panel: Panel; 
+  panel?: Panel; 
 }
 
-export function ListView({ panel }: ListViewProps) {
-  const selectedTaskId = useAppSelector((state) => state.ui.selectedTask);
+export function ListView({  }: ListViewProps) {
+  const selectedTaskId = useAppSelector((state) => state.ui.selectedTask?.id);
   const trpc = useTRPC();
   const [selectedMarket, setSelectedMarket] = useState<PolymarketMarket | null>(null);
   
@@ -52,27 +51,20 @@ export function ListView({ panel }: ListViewProps) {
   }
 
   return (
-    <div className="flex">
-      <div className="w-1/2">
+    <div className="flex flex-col md:flex-row">
+      <div className="w-full md:w-1/2">
         {activeTask ? (
           <div key={activeTask.id} className="p-4 bg-card">
-            {isLoading ? (
-              <span className="text-lg font-semibold">Loading task name...</span>
-            ) : isError ? (
-              <span className="text-lg font-semibold text-red-500">Error Loading Task</span>
-            ) : (
-              <EditableTaskName task={activeTask} panel_id={panel.id}/>
-            )}
             <TaskView task={activeTask} market={selectedMarket} />
           </div>
         ) : (
           <p className="text-muted-foreground">No active task selected in this panel.</p>
         )}
       </div>
-      <div className="w-1/2">
+      <div className="w-full md:w-1/2 p-4">
         {activeTask && (
           activeTask.hasForecasts ? (
-            <TelemetryView />
+            <ReasoningView />
           ) : (
             <PolymarketGrid onQuerySelect={(market) => setSelectedMarket(market)} />
           )

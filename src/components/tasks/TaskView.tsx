@@ -117,8 +117,6 @@ export function TaskView({ task, market }: TaskViewProps) {
       )}
 
       {/* Render the ForecastChart component */}
-
-      {/* ForecastChart now receives data, isLoading, and error as props */}
       <ForecastChart data={forecastData} isLoading={isLoading} error={error} />
 
     </div>

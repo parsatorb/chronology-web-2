@@ -3,10 +3,9 @@ import { Menu, PanelLeftClose } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAppSelector, useAppDispatch } from '@/hooks/redux';
-import { PanelViewMode, setPanelViewMode } from '@/store/features/ui/uiSlice';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTRPC } from '@/utils/trpc';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { deselectTasks } from '@/store/features/ui/uiSlice';
 
 interface NavigationBarProps {
   sidebarOpen: boolean;
@@ -15,49 +14,60 @@ interface NavigationBarProps {
 
 export function NavigationBar({ sidebarOpen, onSidebarToggle }: NavigationBarProps) {
   const dispatch = useAppDispatch();
-  const panelViewMode = useAppSelector((state) => state.ui.panelViewMode);
-  const selectedPanelId = useAppSelector((state) => state.ui.selectedPanelId);
+  const selectedTask = useAppSelector((state) => state.ui.selectedTask);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
-  const [panelName, setPanelName] = useState('');
+  const [taskName, setTaskName] = useState('');
 
-  const { data: panel, isLoading: isLoadingPanel, error: panelError } = useQuery(
-    trpc.panels.getById.queryOptions({ id: selectedPanelId || '' }, { enabled: !!selectedPanelId })
+  const { mutate: updateTaskName } = useMutation(
+    trpc.tasks.update.mutationOptions({
+      onSuccess: async (updatedTask) => {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: trpc.tasks.getById.queryKey({ taskId: updatedTask.id }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.tasks.getAll.queryKey(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.panels.getAll.queryKey(),
+          }),
+        ]);
+      },
+    }),
   );
 
-  const { mutate: updatePanelName } = useMutation(trpc.panels.update.mutationOptions({
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: trpc.panels.getById.queryKey({ id: selectedPanelId || '' }),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: trpc.panels.getAll.queryKey(),
-        }),
-      ]);
-    },
-  }));
-
   useEffect(() => {
-    if (panel) {
-      setPanelName(panel.name);
+    if (selectedTask) {
+      setTaskName(selectedTask.name);
+    } else {
+      setTaskName('');
     }
-  }, [panel]);
+  }, [selectedTask]);
 
-  const handlePanelNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPanelName(e.target.value);
+  const handleTaskNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setTaskName(e.target.value);
   };
 
-  const handlePanelNameBlur = () => {
-    if (panel && panelName.trim() !== panel.name) {
-      updatePanelName({ id: panel.id, name: panelName.trim() });
+  const handleTaskNameBlur = () => {
+    if (selectedTask) {
+      const trimmedName = taskName.trim();
+      if (trimmedName !== selectedTask.name) {
+        if (trimmedName) {
+          updateTaskName({ id: selectedTask.id, name: trimmedName });
+        } else {
+          // If the name is empty, reset it to the original name and deselect
+          setTaskName(selectedTask.name);
+          dispatch(deselectTasks());
+        }
+      }
     }
   };
 
-  const handlePanelNameKeyUp = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleTaskNameKeyUp = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      e.currentTarget.blur(); // Trigger blur to save changes
+      e.currentTarget.blur();
     }
   };
 
@@ -66,32 +76,18 @@ export function NavigationBar({ sidebarOpen, onSidebarToggle }: NavigationBarPro
       <Button variant="ghost" size="icon" onClick={onSidebarToggle}>
         {sidebarOpen ? <PanelLeftClose className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
-      {selectedPanelId && (
+      {selectedTask && (
         <div className="flex items-center ml-4 flex-1 max-w-2xl">
-          {isLoadingPanel ? (
-            <span className="text-lg font-semibold">Loading panel name...</span>
-          ) : panelError ? (
-            <span className="text-lg font-semibold text-red-500">Error: {panelError.message}</span>
-          ) : (
-            <Input
-              className="text-lg font-semibold h-auto py-1 border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-input w-full"
-              value={panelName}
-              onChange={handlePanelNameChange}
-              onBlur={handlePanelNameBlur}
-              onKeyUp={handlePanelNameKeyUp}
-              placeholder="Panel Name"
-            />
-          )}
+          <Input
+            className="text-lg font-semibold h-auto py-1 border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-input w-full"
+            value={taskName}
+            onChange={handleTaskNameChange}
+            onBlur={handleTaskNameBlur}
+            onKeyUp={handleTaskNameKeyUp}
+            placeholder="Task Name"
+          />
         </div>
       )}
-      {/* View Switcher */}
-      <Tabs value={panelViewMode} onValueChange={(value: string) => dispatch(setPanelViewMode(value as PanelViewMode))} className="ml-auto">
-        <TabsList>
-          <TabsTrigger value="list">List View</TabsTrigger>
-          <TabsTrigger value="grid">Grid View</TabsTrigger>
-          <TabsTrigger value="window">Window View</TabsTrigger>
-        </TabsList>
-      </Tabs>
     </div>
   );
 }

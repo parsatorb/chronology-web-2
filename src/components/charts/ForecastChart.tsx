@@ -8,14 +8,16 @@ import {
   ResponsiveContainer,
   ComposedChart,
 } from 'recharts'
-import { useEffect, useState } from 'react';
 import { RouterOutputs } from '@/shared/types/Router.types';
 import { format } from 'date-fns'
+import { useAppDispatch } from '@/hooks/redux';
+import { setHoveredData } from '@/store/features/ui/uiSlice';
+import { useEffect } from 'react';
 
 type ForecastResponse = RouterOutputs["forecast"]["getByTaskId"]
-type Articles = ForecastResponse[number]["usedData"][number]
+export type Articles = ForecastResponse[number]["usedData"][number]
 
-interface ChartDataPoint {
+export interface ChartDataPoint {
   date: string
   forecastValue?: number 
   historicalPrice?: number
@@ -24,11 +26,38 @@ interface ChartDataPoint {
 
 interface ForecastChartProps {
   data: ForecastResponse | null | undefined;
-  isLoading?: boolean; // Optional: to show a loading state if TaskView wants to pass it
-  error?: any; // Optional: to show an error state if TaskView wants to pass it
+  isLoading?: boolean;
+  error?: any;
 }
 
 export function ForecastChart({ data: forecastData, isLoading, error }: ForecastChartProps) {
+  const dispatch = useAppDispatch();
+
+  const handleChartMouseMove = (nextState: any) => {
+    if (nextState && nextState.activePayload && nextState.activePayload.length > 0) {
+      const pointData = nextState.activePayload[0].payload as ChartDataPoint;
+
+      const articles = pointData.articles 
+        ? [...pointData.articles]
+            .sort((a, b) => (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0))
+            .slice(0, 5)
+        : [];
+
+      const values = {
+        date: pointData.date,
+        forecastValue: pointData.forecastValue,
+        historicalPrice: pointData.historicalPrice,
+      };
+      
+      dispatch(setHoveredData({ articles, values }));
+
+    } 
+  };
+
+  useEffect(() => {
+    // Clear hovered data when forecast data changes
+    dispatch(setHoveredData({ articles: [], values: null }));
+  }, [forecastData, dispatch]);
 
   const parseForecastResponseToChartData = (response: ForecastResponse | null | undefined): ChartDataPoint[] => {
     if (!response || response.length === 0) {
@@ -58,43 +87,6 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
   }
 
   const chartData = parseForecastResponseToChartData(forecastData)
-  const [hoveredArticles, setHoveredArticles] = useState<Articles[]>([]);
-  const [hoveredChartValues, setHoveredChartValues] = useState<{ date: string; forecastValue?: number; historicalPrice?: number } | null>(null);
-
-  const handleChartMouseMove = (nextState: any) => {
-    if (nextState && nextState.activePayload && nextState.activePayload.length > 0) {
-      const pointData = nextState.activePayload[0].payload as ChartDataPoint;
-
-      // Update hovered articles
-      if (pointData.articles && pointData.articles.length > 0) {
-        const sortedArticles = [...pointData.articles]
-          .sort((a, b) => (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0))
-          .slice(0, 5);
-        
-        if (JSON.stringify(hoveredArticles) !== JSON.stringify(sortedArticles)) {
-          setHoveredArticles(sortedArticles);
-        }
-      } else {
-        if (hoveredArticles.length > 0) {
-          setHoveredArticles([]);
-        }
-      }
-
-      // Update hovered chart values
-      setHoveredChartValues({
-        date: pointData.date,
-        forecastValue: pointData.forecastValue,
-        historicalPrice: pointData.historicalPrice,
-        
-      });
-
-    } 
-  };
-
-  useEffect(()=>{
-    setHoveredArticles([])
-  }, [forecastData])
-
 
   return (
     <div className="w-full">
@@ -174,57 +166,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
           </ResponsiveContainer>
         </div>
       ) : (
-        !isLoading && !error && <p className="text-muted-foreground text-center py-8">No data to display. Use controls above to fetch a forecast.</p>
-      )}
-
-      {chartData.length > 0 && hoveredArticles.length > 0 && hoveredChartValues && (
-        <div className="mt-12 p-4 border border-muted rounded-md bg-card">
-          <div className="grid grid-cols-3 gap-2 text-sm mb-2">
-            <div>
-              <p className="text-muted-foreground">Date:</p>
-              <p className="font-medium">{hoveredChartValues.date}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Agent Forecast:</p>
-              <p className="font-medium">
-                {hoveredChartValues.forecastValue !== undefined 
-                  ? `$${(hoveredChartValues.forecastValue).toFixed(2)}`
-                  : 'N/A'}
-              </p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Historical Price:</p>
-              <p className="font-medium">
-                {hoveredChartValues.historicalPrice !== undefined 
-                  ? `$${hoveredChartValues.historicalPrice.toFixed(2)}`
-                  : 'N/A'}
-              </p>
-            </div>
-          </div>
-          <h4 className="font-semibold mb-3 text-md text-card-foreground">
-            Supporting Articles
-          </h4>
-          <ul className="space-y-2">
-            {hoveredArticles.map((article, index) => (
-              <li key={article.dataItemId || index} className="text-sm">
-                <a 
-                  href={article.dataItem?.url || '#'}
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="text-primary hover:underline break-words"
-                >
-                  {article.dataItem?.title || 'No Title Available'}
-                </a>
-                {(article.relevanceScore !== undefined && article.relevanceScore !== null) && (
-                  <span className="ml-2 text-xs text-muted-foreground">(Score: {article.relevanceScore.toFixed(2)})</span>
-                )}
-                {(article.dataItem?.source || article.dataItem?.url) && (
-                  <span className="ml-2 text-xs text-muted-foreground">[{article.dataItem.source || (typeof article.dataItem.url === 'string' && article.dataItem.url ? new URL(article.dataItem.url).hostname : '')}]</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+        !isLoading && !error && <p className="text-muted-foreground text-center py-8">No data to display. Use controls above to generate a forecast.</p>
       )}
     </div>
   )
