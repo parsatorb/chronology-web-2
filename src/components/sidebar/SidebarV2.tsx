@@ -1,4 +1,4 @@
-import { Sun, Moon, Check } from 'lucide-react'
+import { Sun, Moon, Check, Divide } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/hooks/redux'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,6 +12,10 @@ import {
 import { setTheme } from '@/store/features/ui/uiSlice'
 import { Theme } from '@/themes/types';
 import { TaskList } from '@/components/sidebar/TaskList';
+import { useUser, UserButton } from '@clerk/clerk-react'
+import { dark,  } from '@clerk/themes'
+
+
 
 interface SidebarProps {
   open: boolean
@@ -21,12 +25,16 @@ interface SidebarProps {
 export function SidebarV2({ open }: SidebarProps) {
   const dispatch = useAppDispatch()
   const theme = useAppSelector((state) => state.ui.theme)
+  const { user } = useUser()
 
   const availableThemes: Theme[] = ['black', 'white'];
 
   const handleSetTheme = (theme: Theme) => {
     dispatch(setTheme(theme))
   }
+
+  const clerkTheme = theme === 'black' ? dark : undefined;
+
 
   return (
     <div
@@ -38,13 +46,16 @@ export function SidebarV2({ open }: SidebarProps) {
       <div className="flex-grow overflow-y-auto space-y-4">
         <TaskList />
       </div>
-      {/* Theme Selector */}
+      {/* Bottom Section Profile and Theme Section */}
       <div className="mt-auto flex items-center justify-between pt-4">
-        <span className="font-semibold">Theme</span>
+        <div className="flex items-center gap-3">
+          <span className="font-semibold">{user?.fullName}</span>
+          <UserButton appearance={{theme: clerkTheme}} userProfileProps={{appearance: {theme: clerkTheme}}} />
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="h-6 w-6">
-              {theme === 'light' || theme === 'white' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'light' || theme === 'white' ? <Sun className="h-6 w-6" /> : <Moon className="h-6 w-6" />}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

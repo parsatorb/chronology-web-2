@@ -1,6 +1,6 @@
 import { z } from 'zod/v4';
 import { TRPCError } from '@trpc/server';
-import { router, procedure } from '../trpc/core';
+import { router, protectedProcedure as procedure } from '../trpc/core';
 
 export const panelsRouter = router({
   create: procedure

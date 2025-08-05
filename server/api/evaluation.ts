@@ -1,4 +1,4 @@
-import { router, procedure } from '@server/trpc/core';
+import { router, protectedProcedure as procedure } from '@server/trpc/core';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 

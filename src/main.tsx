@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet, Link } from 'react-router-dom';
 import App from './App';
 import './index.css';
 import { AdminView } from '@/components/admin/AdminView';
@@ -13,6 +13,20 @@ import { createTRPCClient, httpBatchLink } from '@trpc/client';
 import { TRPCProvider } from '@/utils/trpc';
 import superjson from 'superjson';
 import type { AppRouter } from '@server/index';
+import { ClerkProvider } from '@clerk/clerk-react'
+import { Protected } from './components/auth/protected';
+import { useAppSelector } from './hooks/redux';
+import { SignIn } from './components/auth/signin';
+
+
+
+// Import your Clerk Publishable Key
+// @ts-ignore -- this will throw an error since tsconfig has commonjs, but VITE is actually ESM
+const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+
+if (!PUBLISHABLE_KEY) {
+  throw new Error('Add your Clerk Publishable Key to the .env file')
+}
 
 function makeQueryClient() {
   return new QueryClient({
@@ -47,20 +61,25 @@ function Root() {
         httpBatchLink({
           url: `${getBaseUrl()}/trpc`,
           transformer: superjson,
+          fetch(url, options) {
+            return fetch(url, { ...options, credentials: 'include' });
+          },
         }),
       ],
     }),
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <Provider store={store}>
-          <ThemeHandler />
-          <Outlet />
-        </Provider>
-      </TRPCProvider>
-    </QueryClientProvider>
+    <ClerkProvider publishableKey={PUBLISHABLE_KEY!}>
+      <QueryClientProvider client={queryClient}>
+        <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+          <Provider store={store}>
+            <ThemeHandler />
+            <Outlet />
+          </Provider>
+        </TRPCProvider>
+      </QueryClientProvider>
+    </ClerkProvider>
   );
 }
 
@@ -69,9 +88,30 @@ ReactDOM.createRoot(document.getElementById('app')!).render(
     <BrowserRouter>
       <Routes>
         <Route element={<Root />}>
-          <Route path="/" element={<App />} />
-          <Route path="/admin" element={<AdminView />} />
-          <Route path="/admin/task/:taskId" element={<TaskPage />} />
+          <Route path="/signin" element={<SignIn />} />
+          <Route path="/" element={
+              <Protected>
+              <App />
+              </Protected> 
+          }/>
+          <Route path="/admin" element={
+            <Protected>
+              <AdminView />  
+            </Protected>
+          } />
+          <Route path="/admin/task/:taskId" element={
+            <Protected>
+              <TaskPage />
+            </Protected>
+          } />
+          <Route path="/*" element={
+            <div className="flex flex-col items-center justify-center h-screen space-y-4">
+              <span>404 <br/>Not all those who wander are lost <br/> But it seems we are</span>
+              <Link to="/" className="px-4 py-2 rounded bg-foreground hover:bg-accent text-background hover:text-foreground">
+                Take me home
+              </Link>
+            </div>
+          } />
         </Route>
       </Routes>
     </BrowserRouter>

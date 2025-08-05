@@ -14,25 +14,40 @@ import { applyWSSHandler } from '@trpc/server/adapters/ws';
 import config from './config/default';
 
 import { appRouter, buildRestRouter } from './api';
+import { createAuthContext, clerkMiddleware } from './auth';
 import { Context } from './trpc/core';
 import prisma from './db';
+import { CreateWSSContextFnOptions } from '@trpc/server/adapters/ws';
 
+export async function createContext(
+  opts: trpcExpress.CreateExpressContextOptions | CreateWSSContextFnOptions,
+): Promise<Context> {
+  const auth = await createAuthContext(opts);
 
+  const llmConfig =
+    config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, 'defaultProvider'>];
 
-export async function createContext(): Promise<Context> {
-    const llmConfig    = config.llm[config.llm.defaultProvider as keyof Omit<typeof config.llm, "defaultProvider">];
-  
-    if (config.tools.news_ranker) {
-      config.tools.news_ranker = { ...config.tools.news_ranker, llmConfig };
-    }
-  return { config, prisma };
+  if (config.tools.news_ranker) {
+    config.tools.news_ranker = { ...config.tools.news_ranker, llmConfig };
+  }
+
+  return {
+    config,
+    prisma,
+    auth,
+  };
 }
 
 async function main() {
   const app    = express();
   const server = http.createServer(app);
 
-  app.use(cors());
+  app.use(clerkMiddleware())
+
+  app.use(cors({  
+    origin: ['http://localhost:5174', 'http://localhost:5173'],
+    credentials: true
+  }));
   app.use(
     '/trpc',
     trpcExpress.createExpressMiddleware({

@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import { router, procedure } from '../trpc/core';
+import { router, protectedProcedure as procedure } from '../trpc/core';
 import {
   baseForecast,
   v2Forecast,

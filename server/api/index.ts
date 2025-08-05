@@ -1,21 +1,23 @@
 /**
  * Root tRPC router – replaces the old Express sub-routers
  */
+import express from 'express';
+import type { Router } from 'express';
 import { router, procedure } from '@server/trpc/core';
 import initPolymarketRouter from './polymarket';
 import { forecastRouter } from './forecast';
 import { taskRouter } from './tasks';
 import { agentsRouter } from './agents';
-import express from 'express';
-import type { Router } from 'express';
 import { panelsRouter } from './panels';
 import { evaluationRouter } from './evaluation';
+
+import { requireAuth } from '@clerk/express'
 
 
 // Legacy Routes, TODO: Port to tRPC
 export function buildRestRouter(): Router {
   const router = express.Router();
-  router.use('/polymarket', initPolymarketRouter());
+  router.use('/polymarket', requireAuth(), initPolymarketRouter());
   // (mount any other legacy REST routers here
   return router;
 }
