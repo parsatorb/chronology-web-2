@@ -15,8 +15,8 @@ import superjson from 'superjson';
 import type { AppRouter } from '@server/index';
 import { ClerkProvider } from '@clerk/clerk-react'
 import { Protected } from './components/auth/protected';
-import { useAppSelector } from './hooks/redux';
 import { SignIn } from './components/auth/signin';
+import { NotFound } from './components/auth/NotFound';
 
 
 
@@ -89,29 +89,18 @@ ReactDOM.createRoot(document.getElementById('app')!).render(
       <Routes>
         <Route element={<Root />}>
           <Route path="/signin" element={<SignIn />} />
-          <Route path="/" element={
-              <Protected>
-              <App />
-              </Protected> 
-          }/>
-          <Route path="/admin" element={
-            <Protected>
-              <AdminView />  
-            </Protected>
-          } />
-          <Route path="/admin/task/:taskId" element={
-            <Protected>
-              <TaskPage />
-            </Protected>
-          } />
-          <Route path="/*" element={
-            <div className="flex flex-col items-center justify-center h-screen space-y-4">
-              <span>404 <br/>Not all those who wander are lost <br/> But it seems we are</span>
-              <Link to="/" className="px-4 py-2 rounded bg-foreground hover:bg-accent text-background hover:text-foreground">
-                Take me home
-              </Link>
-            </div>
-          } />
+            <Route element={<Protected><Outlet/></Protected>}>
+              <Route path="/" element={
+                  <App />
+              }/>
+              <Route path="/admin" element={
+                  <AdminView />  
+              } />
+              <Route path="/admin/task/:taskId" element={
+                  <TaskPage />
+              } />
+          </Route>
+          <Route path="/*" element={<NotFound />} />
         </Route>
       </Routes>
     </BrowserRouter>

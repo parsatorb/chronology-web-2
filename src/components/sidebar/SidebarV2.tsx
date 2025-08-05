@@ -1,4 +1,4 @@
-import { Sun, Moon, Check, Divide } from 'lucide-react'
+import { Sun, Moon, Check } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/hooks/redux'
 import { Button } from '@/components/ui/button'
 import {
