@@ -2,7 +2,6 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Theme } from '@/themes/types';
 import { RouterOutputs } from '@/shared/types/Router.types';
 import { Articles } from '@/components/charts/ForecastChart';
-import { ChartDataPoint } from '@/components/charts/ForecastChart';
 
 export type PanelViewMode = 'window' | 'list' | 'grid';
 type Task = RouterOutputs['tasks']['getAll'][number];

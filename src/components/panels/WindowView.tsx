@@ -1,4 +1,4 @@
-import { Rnd, DraggableData, RndResizeCallback, RndDragCallback } from 'react-rnd';
+import { Rnd, RndResizeCallback } from 'react-rnd';
 import { RouterOutputs } from '@/shared/types/Router.types';
 import { TaskView } from '../tasks/TaskView';
 import { EditableTaskName } from '../ui/EditableTaskName';
@@ -6,7 +6,7 @@ import { DeleteTaskButton } from '../ui/DeleteTaskButton';
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/store/store';
-import { setWindowLayout, WindowLayout } from '@/store/features/ui/uiSlice';
+import { setWindowLayout } from '@/store/features/ui/uiSlice';
 
 type PanelType = RouterOutputs['panels']['getAll'][number];
 
@@ -19,16 +19,16 @@ export function WindowView({ panel }: WindowViewProps) {
   const dispatch = useDispatch();
   const windowLayouts = useSelector((state: RootState) => state.ui.windowLayouts[panel.id] || {});
 
-  const handleDragStop: RndDragCallback = (e, data) => {
-    const { x, y } = data;
-    const taskId = (e.currentTarget as HTMLElement).dataset.taskId;
-    if (taskId) {
-      const currentLayout = windowLayouts[taskId] || { width: 400, height: 300 };
-      dispatch(setWindowLayout({ panelId: panel.id, taskId, layout: { ...currentLayout, x, y } }));
-    }
-  };
+  // const handleDragStop: RndDragCallback = (e, data) => {
+  //   const { x, y } = data;
+  //   const taskId = (e.currentTarget as HTMLElement).dataset.taskId;
+  //   if (taskId) {
+  //     const currentLayout = windowLayouts[taskId] || { width: 400, height: 300 };
+  //     dispatch(setWindowLayout({ panelId: panel.id, taskId, layout: { ...currentLayout, x, y } }));
+  //   }
+  // };
 
-  const handleResizeStop: RndResizeCallback = (e, direction, ref, delta, position) => {
+  const handleResizeStop: RndResizeCallback = (e, _direction, ref, _delta, position) => {
     const taskId = (e.currentTarget as HTMLElement).dataset.taskId;
     if (taskId) {
       const { x, y } = position;

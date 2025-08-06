@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/collapsible';
 import { RouterOutputs } from '@/shared/types/Router.types';
 import { useAppDispatch, useAppSelector } from '@/hooks/redux'; 
-import { TaskList } from './TaskItem'; 
+import { TaskList } from './TaskList'; 
 import { selectPanel } from '@/store/features/ui/uiSlice';
 
 type PanelType = RouterOutputs['panels']['getAll'][number];

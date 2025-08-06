@@ -1,19 +1,16 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { polymarketApi } from './features/polymarket/polymarketApiSlice';
 import { telemetryApi } from './features/telemetry/telemetrySlice';
 import uiReducer from './features/ui/uiSlice';
 import adminUiReducer from './features/admin/adminUiSlice';
 
 export const store = configureStore({
   reducer: {
-    [polymarketApi.reducerPath]: polymarketApi.reducer,
     [telemetryApi.reducerPath]: telemetryApi.reducer,
     ui: uiReducer,
     adminUi: adminUiReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(
-      polymarketApi.middleware,
       telemetryApi.middleware,
     ),
 });

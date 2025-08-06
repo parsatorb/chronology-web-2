@@ -24,7 +24,7 @@ export function NewTaskView() {
     isPending: isLoading,
     isError: isSubmitError,
     reset: resetSubmit,
-  } = useMutation(trpc.tasks.submit.mutationOptions({ // Use new submit mutation
+  } = useMutation(trpc.tasks.submit.mutationOptions({
     onSuccess: async (newTask) => {
       // Select the new task in Redux
       dispatch(selectTask(newTask));
@@ -94,7 +94,7 @@ export function NewTaskView() {
 
   return (
     <div className="flex flex-col h-full p-4 md:p-6">
-      <div className="flex-grow flex flex-col">
+      <div className="flex-grow flex flex-col min-h-0">
         <div className="bg-card border rounded-lg shadow p-4 space-y-4">
           <label htmlFor="task-query-input" className="block text-sm font-medium text-muted-foreground">
             What would you like to forecast?

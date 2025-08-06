@@ -13,7 +13,7 @@ import * as trpcExpress from '@trpc/server/adapters/express';
 import { applyWSSHandler } from '@trpc/server/adapters/ws';
 import config from './config/default';
 
-import { appRouter, buildRestRouter } from './api';
+import { appRouter } from './api';
 import { createAuthContext, clerkMiddleware } from './auth';
 import { Context } from './trpc/core';
 import prisma from './db';
@@ -55,7 +55,6 @@ async function main() {
       createContext,
     }),
   );
-  app.use('/api', buildRestRouter()); // traditional REST API routes
 
   /* ───────────────── optional static front ─── */
   if (process.env.NODE_ENV === 'production') {

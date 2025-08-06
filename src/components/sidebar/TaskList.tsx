@@ -24,7 +24,7 @@ export function TaskList() {
   };
 
   return (
-    <TooltipProvider>
+    <TooltipProvider delayDuration={350}>
       <div className="flex flex-col">
         <div className="flex items-center justify-between">
           <span className="font-semibold">Forecasts</span>

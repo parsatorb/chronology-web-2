@@ -52,10 +52,10 @@ export function SidebarV2({ open }: SidebarProps) {
 
     let newIndex = currentIndex;
 
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowUp') {
       event.preventDefault();
       newIndex = (currentIndex + 1) % sortedTasks.length;
-    } else if (event.key === 'ArrowUp') {
+    } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       newIndex = (currentIndex - 1 + sortedTasks.length) % sortedTasks.length;
     }
