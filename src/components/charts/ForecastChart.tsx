@@ -150,6 +150,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
                   name="Historical Price"
                   stroke="darkOrange"
                   strokeWidth={2}
+                  isAnimationActive={false}
                   dot={{ r: 3, fill: 'darkOrange' }}
                   activeDot={{ r: 6 }}
                 />
@@ -160,6 +161,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
                 name="Agent Forecast"
                 stroke="hsl(var(--primary))"
                 strokeWidth={2}
+                isAnimationActive={false}
                 dot={{ r: 3, fill: 'hsl(var(--primary))' }}
                 activeDot={{ r: 6 }}
               />

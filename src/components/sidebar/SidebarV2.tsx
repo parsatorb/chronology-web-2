@@ -9,12 +9,15 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
-import { deselectTasks, setTheme } from '@/store/features/ui/uiSlice'
+import { deselectTasks, setTheme, selectTask } from '@/store/features/ui/uiSlice'
 import { Theme } from '@/themes/types';
 import { TaskList } from '@/components/sidebar/TaskList';
 import { useUser, UserButton } from '@clerk/clerk-react'
 import { dark,  } from '@clerk/themes'
 import { Link } from 'react-router-dom'
+import { useEffect, useCallback } from 'react';
+import { useTRPC } from '@/utils/trpc';
+import { useQuery } from '@tanstack/react-query';
 
 interface SidebarProps {
   open: boolean
@@ -24,7 +27,10 @@ interface SidebarProps {
 export function SidebarV2({ open }: SidebarProps) {
   const dispatch = useAppDispatch()
   const theme = useAppSelector((state) => state.ui.theme)
+  const selectedTask = useAppSelector((state) => state.ui.selectedTask);
   const { user } = useUser()
+  const trpc = useTRPC();
+  const { data: tasks } = useQuery(trpc.tasks.getAll.queryOptions());
 
   const availableThemes: Theme[] = ['black', 'white'];
 
@@ -38,6 +44,33 @@ export function SidebarV2({ open }: SidebarProps) {
 
   const clerkTheme = theme === 'black' ? dark : undefined;
 
+  const handleKeyDown = useCallback((event: KeyboardEvent) => {
+    if (!tasks || tasks.length === 0) return;
+
+    const sortedTasks = [...tasks].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const currentIndex = selectedTask ? sortedTasks.findIndex(task => task.id === selectedTask.id) : -1;
+
+    let newIndex = currentIndex;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      newIndex = (currentIndex + 1) % sortedTasks.length;
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      newIndex = (currentIndex - 1 + sortedTasks.length) % sortedTasks.length;
+    }
+
+    if (newIndex !== currentIndex) {
+      dispatch(selectTask(sortedTasks[newIndex]));
+    }
+  }, [tasks, selectedTask]);
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleKeyDown]);
 
   return (
     <div
