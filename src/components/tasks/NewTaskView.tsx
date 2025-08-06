@@ -15,7 +15,7 @@ export function NewTaskView() {
 
   const testMode = useAppSelector((state) => state.ui.testMode);
   const [tokenId, setTokenId] = useState<string>('');
-  const [limit, setLimit] = useState<number>(30);
+  const [limit, setLimit] = useState<number>(5);
   const [query, setQuery] = useState<string>('');
   const [selectedMarket, setSelectedMarket] = useState<PolymarketMarket | null>(null);
 
@@ -86,7 +86,7 @@ export function NewTaskView() {
   useEffect(() => {
     if (isSubmitError) {
       setQuery('');
-      setLimit(30);
+      setLimit(5);
       setTokenId('');
       setSelectedMarket(null);
     }
@@ -96,7 +96,7 @@ export function NewTaskView() {
     <div className="flex flex-col h-full p-4 md:p-6">
       <div className="flex-grow flex flex-col min-h-0">
         <div className="bg-card border rounded-lg shadow p-4 space-y-4">
-          <label htmlFor="task-query-input" className="block text-sm font-medium text-muted-foreground">
+          <label htmlFor="task-query-input" className="block text-sm font-medium text-foreground">
             What would you like to forecast?
           </label>
           <Input
@@ -109,7 +109,7 @@ export function NewTaskView() {
           />
           <div className="flex items-center space-x-4">
             <label htmlFor="task-limit-input" className="text-sm font-medium text-muted-foreground">
-              Number of days
+              Past days to analyze
             </label>
             <Input
               id="task-limit-input"
@@ -121,7 +121,7 @@ export function NewTaskView() {
               onKeyUp={(e) => e.key === 'Enter' && handleSubmit()}
             />
           </div>
-          <Button onClick={handleSubmit} disabled={isLoading} className="w-full">
+          <Button onClick={handleSubmit} disabled={isLoading} className="mx-auto block">
             {isLoading ? 'Loading Forecast...' : 'Get Forecast'}
           </Button>
         </div>

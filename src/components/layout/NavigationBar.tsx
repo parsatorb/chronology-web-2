@@ -76,7 +76,7 @@ export function NavigationBar({ sidebarOpen, onSidebarToggle }: NavigationBarPro
       <Button variant="ghost" size="icon" onClick={onSidebarToggle}>
         {sidebarOpen ? <PanelLeftClose className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>
-      {selectedTask && (
+      {selectedTask ? (
         <div className="flex items-center ml-4 flex-1 max-w-2xl">
           <Input
             className="text-lg font-semibold h-auto py-1 border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-input w-full"
@@ -87,7 +87,15 @@ export function NavigationBar({ sidebarOpen, onSidebarToggle }: NavigationBarPro
             placeholder="Task Name"
           />
         </div>
-      )}
+      ):
+        <div className="flex items-center ml-4 flex-1 max-w-2xl">
+          <div 
+            className="text-lg font-semibold h-auto py-1 px-3 border-transparent focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-input w-full"
+            >
+            New Forecast
+          </div>
+        </div>
+      }
     </div>
   );
 }

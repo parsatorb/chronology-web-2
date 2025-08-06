@@ -20,7 +20,7 @@ export function TaskView({ task, market }: TaskViewProps) {
 
   const testMode = useAppSelector((state) => state.ui.testMode)
   const [tokenId, setTokenId] = useState<string>("")
-  const [limit, setLimit] = useState<number>(30)
+  const [limit, setLimit] = useState<number>(5)
   const [query, setQuery] = useState<string>("");
 
   const {
@@ -94,7 +94,7 @@ export function TaskView({ task, market }: TaskViewProps) {
               />
             </div>
             <div>
-              <label htmlFor="task-limit-input" className="block text-sm font-medium mb-1 text-muted-foreground">Number of days to analyze</label>
+              <label htmlFor="task-limit-input" className="block text-sm font-medium mb-1 text-muted-foreground">Past days to analyze</label>
               <Input
                 id="task-limit-input"
                 type="number"

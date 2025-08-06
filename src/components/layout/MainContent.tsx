@@ -15,7 +15,7 @@ export function MainContent() {
       <div className="flex flex-col flex-1">
         <NavigationBar sidebarOpen={sidebarOpen} onSidebarToggle={() => setSidebarOpen(!sidebarOpen)} />
         {/* This is where the task content or placeholder will be rendered */}
-        <div className="flex-1 overflow-auto mt-10">
+        <div className="flex-1 overflow-auto">
           {selectedTask ? (
             <ListView />
           ) : (
