@@ -72,13 +72,11 @@ export default class NewsSearchTool extends BaseTool {
       throw new Error('End date is required');
     }
 
-    console.log('Executing news search with parameters:', params);
-
     const payload = {
-      query,
-      start_date,
-      end_date,
-      top_k,
+      query: query,
+      start_date: start_date.split('T')[0], 
+      end_date: end_date.split('T')[0],
+      top_k: top_k,
     };
     console.log('Payload for news search API:', payload);
 

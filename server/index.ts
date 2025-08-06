@@ -55,7 +55,7 @@ async function main() {
       createContext,
     }),
   );
-  app.use('/api', buildRestRouter());   // now served over HTTP(S)
+  app.use('/api', buildRestRouter()); // traditional REST API routes
 
   /* ───────────────── optional static front ─── */
   if (process.env.NODE_ENV === 'production') {

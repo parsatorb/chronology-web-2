@@ -72,7 +72,7 @@ export function NavigationBar({ sidebarOpen, onSidebarToggle }: NavigationBarPro
   };
 
   return (
-    <div className="h-16 border-b bg-background flex items-center px-4">
+    <div className="h-16 bg-background flex items-center px-4">
       <Button variant="ghost" size="icon" onClick={onSidebarToggle}>
         {sidebarOpen ? <PanelLeftClose className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
       </Button>

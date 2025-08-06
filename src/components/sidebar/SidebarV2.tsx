@@ -9,13 +9,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
-import { setTheme } from '@/store/features/ui/uiSlice'
+import { deselectTasks, setTheme } from '@/store/features/ui/uiSlice'
 import { Theme } from '@/themes/types';
 import { TaskList } from '@/components/sidebar/TaskList';
 import { useUser, UserButton } from '@clerk/clerk-react'
 import { dark,  } from '@clerk/themes'
-
-
+import { Link } from 'react-router-dom'
 
 interface SidebarProps {
   open: boolean
@@ -33,6 +32,10 @@ export function SidebarV2({ open }: SidebarProps) {
     dispatch(setTheme(theme))
   }
 
+  const handleHomeClick = () => {
+    dispatch(deselectTasks());
+  }
+
   const clerkTheme = theme === 'black' ? dark : undefined;
 
 
@@ -42,6 +45,19 @@ export function SidebarV2({ open }: SidebarProps) {
         open ? 'w-64 p-4' : 'w-0 py-4 px-0'
       } border-r bg-background flex flex-col h-full overflow-hidden`}
     >
+      {/* Top Section: Logo and Company Name */}
+      <div className="flex items-center justify-center mb-4">
+        {/* Placeholder for Logo */}
+        {/* <div className="w-8 h-8 bg-gray-300 rounded-full mr-2 flex items-center justify-center text-xs">
+          Logo
+        </div> */}
+        {/* Note: Adamina font needs to be imported, e.g., from Google Fonts, for this to render correctly. */}
+        <Link onClick={handleHomeClick} to="/" className="no-underline">
+          <h1 className="text-[#a12c40] text-xl" style={{ fontFamily: 'Adamina' }}>
+            Chronology
+          </h1>
+        </Link>
+      </div>
       {/* Tasks Section - now scrollable */}
       <div className="flex-grow overflow-y-auto space-y-4">
         <TaskList />

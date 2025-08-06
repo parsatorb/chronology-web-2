@@ -110,11 +110,11 @@ export function TaskView({ task, market }: TaskViewProps) {
           </div>
         </div>
       )}
-      {hasData && (
+      {/* {hasData && (
         <div className="mb-6">
           <h2 className="text-lg font-semibold mb-2">{task.question}</h2>
         </div>
-      )}
+      )} */}
 
       {/* Render the ForecastChart component */}
       <ForecastChart data={forecastData} isLoading={isLoading} error={error} />

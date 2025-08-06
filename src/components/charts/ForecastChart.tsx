@@ -130,7 +130,7 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
                 className="text-xs"
                 tick={{ fill: 'currentColor' }}
                 domain={[0, 1]}
-                label={{ value: 'Probability / Price', angle: -90, position: 'insideLeft', fill: 'currentColor', fontSize: 12 }}
+                label={{ value: 'Probability / Price', angle: -90, dy:60,  position: 'insideLeft', fill: 'currentColor', fontSize: 12 }}
               />
               <Tooltip 
                 contentStyle={{ 
@@ -143,16 +143,17 @@ export function ForecastChart({ data: forecastData, isLoading, error }: Forecast
                 itemStyle={{ color: 'hsl(var(--foreground))' }}
               />
               <Legend wrapperStyle={{ paddingTop: '50px' }} />
-              
-              <Line
-                type="monotone"
-                dataKey="historicalPrice"
-                name="Historical Price"
-                stroke="darkOrange"
-                strokeWidth={2}
-                dot={{ r: 3, fill: 'darkOrange' }}
-                activeDot={{ r: 6 }}
-              />
+              {forecastData && forecastData[0]?.HistoricalPrice && (
+                <Line
+                  type="monotone"
+                  dataKey="historicalPrice"
+                  name="Historical Price"
+                  stroke="darkOrange"
+                  strokeWidth={2}
+                  dot={{ r: 3, fill: 'darkOrange' }}
+                  activeDot={{ r: 6 }}
+                />
+              )}
               <Line
                 type="monotone"
                 dataKey="forecastValue"

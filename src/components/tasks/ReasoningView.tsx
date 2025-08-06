@@ -12,7 +12,7 @@ export function ReasoningView() {
   }
 
   return (
-    <div className="mt-12 p-4 border border-muted rounded-md bg-card">
+    <div className="p-4 border border-muted rounded-md bg-card">
       <div className="grid grid-cols-3 gap-2 text-sm mb-2">
         <div>
           <p className="text-muted-foreground">Date:</p>

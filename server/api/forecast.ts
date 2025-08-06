@@ -75,7 +75,7 @@ export const forecastRouter = router({
           },
           HistoricalPrice: true,
         },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { timestamp: 'asc' },
       });
     }),
 });
