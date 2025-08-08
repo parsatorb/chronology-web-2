@@ -104,11 +104,6 @@ const PolymarketGrid: React.FC<PolymarketGridProps> = ({ onQuerySelect }) => {
   return (
     <div className="p-4 overflow-y-auto w-5/6 mx-auto" ref={scrollContainerRef}>
       <div className="flex justify-left mb-4 space-x-2">
-        <span className="self-center font-medium mr-2 hover:underline">
-          <a target="_blank" href="https://polymarket.com/" rel="noopener noreferrer">
-            Suggestions from Polymarket
-          </a>
-        </span>
         <Button
           className='hidden'
           onClick={() => setEventType('trending')}

@@ -140,11 +140,11 @@ const AgentDetailPage: React.FC<AgentDetailPageProps> = ({
           <h1 className="text-2xl font-bold">Agent:</h1>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="w-[200px] justify-between">
+              <Button variant="outline" className="w-[400px] justify-between">
                 {agent?.name || 'Select an agent'}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-[200px]">
+            <DropdownMenuContent className="w-[400px]">
               <DropdownMenuRadioGroup
                 value={selectedAgentId}
                 onValueChange={setSelectedAgentId}

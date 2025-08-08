@@ -12,7 +12,8 @@ import {
 import { deselectTasks, setTheme, selectTask } from '@/store/features/ui/uiSlice'
 import { Theme } from '@/themes/types';
 import { TaskList } from '@/components/sidebar/TaskList';
-import { useUser, UserButton } from '@clerk/clerk-react'
+import { UserButton } from '@clerk/clerk-react'
+import { useUser } from '@/hooks/useUser'
 import { dark,  } from '@clerk/themes'
 import { Link } from 'react-router-dom'
 import { useEffect, useCallback } from 'react';
@@ -29,6 +30,7 @@ export function SidebarV2({ open }: SidebarProps) {
   const theme = useAppSelector((state) => state.ui.theme)
   const selectedTask = useAppSelector((state) => state.ui.selectedTask);
   const { user } = useUser()
+  console.log('SidebarV2 user:', user);
   const trpc = useTRPC();
   const { data: tasks } = useQuery(trpc.tasks.getAll.queryOptions());
 
@@ -98,7 +100,7 @@ export function SidebarV2({ open }: SidebarProps) {
       {/* Bottom Section Profile and Theme Section */}
       <div className="mt-auto flex items-center justify-between pt-4">
         <div className="flex items-center gap-3">
-          <span className="font-semibold">{user?.fullName}</span>
+          <span className="font-semibold">{user?.name}</span>
           <UserButton appearance={{theme: clerkTheme}} userProfileProps={{appearance: {theme: clerkTheme}}} />
         </div>
         <DropdownMenu>

@@ -20,7 +20,7 @@ import prisma from './db';
 import { CreateWSSContextFnOptions } from '@trpc/server/adapters/ws';
 
 export async function createContext(
-  opts: trpcExpress.CreateExpressContextOptions | CreateWSSContextFnOptions,
+  opts?: trpcExpress.CreateExpressContextOptions | CreateWSSContextFnOptions,
 ): Promise<Context> {
   const auth = await createAuthContext(opts);
 

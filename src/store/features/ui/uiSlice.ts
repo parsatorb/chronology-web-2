@@ -20,6 +20,7 @@ interface UiState {
   testMode: boolean;
   theme: Theme;
   windowLayouts: Record<string, Record<string, WindowLayout>>; // panelId -> taskId -> layout
+  sidebarOpen: boolean;
   hoveredArticles: Articles[];
   hoveredChartValues: { date: string; forecastValue?: number; historicalPrice?: number } | null;
 }
@@ -29,6 +30,7 @@ const getInitialState = (): UiState => {
   const storedTheme = localStorage.getItem('theme');
   const storedTestMode = localStorage.getItem('testMode');
   const storedWindowLayouts = localStorage.getItem('windowLayouts');
+  const storedSidebarOpen = localStorage.getItem('sidebarOpen');
 
   return {
     selectedPanelId: null,
@@ -37,6 +39,7 @@ const getInitialState = (): UiState => {
     testMode: storedTestMode === 'true', // Convert string to boolean
     theme: storedTheme as Theme || 'black', // Default to light theme if not set
     windowLayouts: storedWindowLayouts ? JSON.parse(storedWindowLayouts) : {},
+    sidebarOpen: storedSidebarOpen === null ? false : JSON.parse(storedSidebarOpen),
     hoveredArticles: [],
     hoveredChartValues: null,
   };
@@ -102,8 +105,11 @@ const uiSlice = createSlice({
       state.hoveredArticles = action.payload.articles;
       state.hoveredChartValues = action.payload.values;
     },
+    setSidebarOpen: (state, action: PayloadAction<boolean>) => {
+      state.sidebarOpen = action.payload;
+    },
   },
 });
 
-export const { selectPanel, setPanelViewMode, toggleTestMode, setTheme, selectTask, deselectTasks, unselectTaskIfDeleted, setWindowLayout, deleteWindowLayoutForTask, setHoveredData } = uiSlice.actions;
+export const { selectPanel, setPanelViewMode, toggleTestMode, setTheme, selectTask, deselectTasks, unselectTaskIfDeleted, setWindowLayout, deleteWindowLayoutForTask, setHoveredData, setSidebarOpen } = uiSlice.actions;
 export default uiSlice.reducer;

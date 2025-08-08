@@ -15,9 +15,7 @@ import { populateHistoricalPrices } from './services/evaluation/populate';
 import { runBatchEvaluation } from './services/evaluation';
 import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
 
-import { populateHistoricalPrices } from './services/evaluation/populate';
 import { runEvaluationService } from './services/evaluation';
-import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
 
 import { parseDateParameters } from './utils';
 import { Article } from './shared/types/Article.types';
@@ -559,19 +557,6 @@ async function handleWikipedia({ rawInput, wikipediaTool }: { rawInput: string, 
 }
 
 /**
- * Handle populate prices command
- */
-async function handlePopulatePrices(context: Context) {
-  console.log('Populating historical prices...');
-  try {
-    await populateHistoricalPrices(context);
-    console.log('Historical prices populated successfully.');
-  } catch (error) {
-    console.error('Error populating historical prices:', error);
-  }
-}
-
-/**
  * Handle Webpage Reader command
  * @param {Object} params - Parameters for the command
  * @param {string} params.rawInput - The raw input without the command prefix
@@ -703,26 +688,6 @@ async function promptUser(context: Context) {
       const rawInput = input.substring(prefix.length).trim();
       await handleWikipedia({ rawInput, wikipediaTool });
     }
-    /* ================================================================= */
-    /*                         Webpage Reader command                    */
-    /* ================================================================= */
-    else if (lowerInput.startsWith('webpage ') || lowerInput.startsWith('web ')) {
-      const prefix = lowerInput.startsWith('web ') ? 'web ' : 'webpage ';
-      const rawInput = input.substring(prefix.length).trim();
-      await handleWebpageReader({ rawInput, webpageReaderTool });
-    }
-    /* ================================================================= */
-    /*                     Populate prices command                       */
-    /* ================================================================= */
-    else if (lowerInput === 'populate-prices' || lowerInput === 'pp') {
-      await handlePopulatePrices(context);
-    }
-    /* ================================================================= */
-    /*                     Evaluate all command                          */
-    /* ================================================================= */
-    else if (lowerInput === 'evaluate-all' || lowerInput === 'ea') {
-      await runBatchEvaluation(context);
-    }
     /*                         Webpage Reader command                    */
     /* ================================================================= */
     else if (lowerInput.startsWith('webpage ') || lowerInput.startsWith('web ')) {
@@ -755,7 +720,7 @@ async function promptUser(context: Context) {
 
 
 async function main() {
-  const ctx = await createContext()
+  const ctx = await createContext() // TODO: Fake a user and auth context for cli
   displayHelp()
   promptUser(ctx)
 }

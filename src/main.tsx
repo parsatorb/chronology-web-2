@@ -88,7 +88,7 @@ ReactDOM.createRoot(document.getElementById('app')!).render(
     <BrowserRouter>
       <Routes>
         <Route element={<Root />}>
-          <Route path="/signin" element={<SignIn />} />
+          <Route path="/sign-in" element={<SignIn />} />
             <Route element={<Protected><Outlet/></Protected>}>
               <Route path="/" element={
                   <App />

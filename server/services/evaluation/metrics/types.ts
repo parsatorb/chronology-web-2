@@ -1,4 +1,4 @@
-import type { Forecast, HistoricalPrice } from '@/../generated/prisma/client';
+import type { Forecast, HistoricalPrice } from '../../../../generated/prisma/client';
 
 export interface AlignedData {
   forecast: Forecast;

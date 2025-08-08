@@ -1,6 +1,6 @@
 import { initTRPC, TRPCError } from '@trpc/server'
 import superjson from 'superjson';
-import { PrismaClient, User } from 'generated/prisma';
+import { PrismaClient, User } from '../../generated/prisma';
 import { AppConfig } from '@server/config/default';
 
 export interface Context {

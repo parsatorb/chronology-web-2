@@ -1,9 +1,9 @@
-import { router, protectedProcedure as procedure } from '@server/trpc/core';
+import { router, protectedProcedure as procedure, Context } from '@server/trpc/core';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 
 async function getMultiAgentStats(
-  ctx: { prisma: Prisma.TransactionClient },
+  ctx: Context,
   input: {
     dateRange?: { from?: string; to?: string };
     metricType: string;

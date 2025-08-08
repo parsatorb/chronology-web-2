@@ -20,11 +20,11 @@ function isExpressRequest(
 }
 
 export async function createAuthContext(
-  opts: trpcExpress.CreateExpressContextOptions | CreateWSSContextFnOptions,
+  opts?: trpcExpress.CreateExpressContextOptions | CreateWSSContextFnOptions,
 ): Promise<{ user: User | null }> {
   // For WebSocket connections, we cannot use getAuth from @clerk/express
   // as it relies on HTTP middleware. We return an unauthenticated context.
-  if (!isExpressRequest(opts.req)) {
+  if (!opts || !isExpressRequest(opts.req)) {
     return { user: null };
   }
 
@@ -54,7 +54,9 @@ export async function createAuthContext(
         data: {
           clerkId: userId,
           email: primaryEmail,
-          name: [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' '),
+          name: (clerkUser.firstName && clerkUser.lastName
+                  ? `${clerkUser.firstName} ${clerkUser.lastName}`
+                  : clerkUser.username ?? clerkUser.emailAddresses?.[0]?.emailAddress ?? 'Name not provided'),
         },
       });
     } catch (error) {

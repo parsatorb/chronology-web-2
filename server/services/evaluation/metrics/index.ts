@@ -5,9 +5,9 @@ import { calibrationECE } from './ece';
 
 export const allMetrics: BaseMetric<any>[] = [
   absoluteDifferenceMetric,
-  squaredErrorMetric,
-  binarizedSquareErrorMetric,
-  calibrationECE,
+  // squaredErrorMetric,
+  // binarizedSquareErrorMetric,
+  // calibrationECE,
   // accuracyMetric,
   // averagePrecisionMetric,
   // bettingProfitMetric,

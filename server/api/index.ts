@@ -8,6 +8,7 @@ import { taskRouter } from './tasks';
 import { agentsRouter } from './agents';
 import { panelsRouter } from './panels';
 import { evaluationRouter } from './evaluation';
+import { usersRouter } from './users';
 
 /* ───────────────── TRPC Routes ─────────── */
 export const appRouter = router({
@@ -17,6 +18,7 @@ export const appRouter = router({
   agents: agentsRouter,
   panels: panelsRouter,
   evaluation: evaluationRouter,
+  users: usersRouter,
   health: procedure.query(async ({ ctx }) => {
     const agents = await ctx.prisma.agent.findMany({
       select: { name: true },
