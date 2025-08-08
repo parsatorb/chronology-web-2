@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+  }
+}
+
+@layer base {
+  /* jsondiffpatch “+” (added) and “–” (removed) spans */
+  .jsondiffpatch-added {
+    @apply bg-emerald-500/20;
+  }
+  .jsondiffpatch-deleted {
+    @apply bg-red-500/20;
+  }
+
+  /* dark mode tweaks */
+  .dark .jsondiffpatch-added {
+    @apply bg-emerald-400/30;
+  }
+  .dark.jsondiffpatch-deleted {
+    @apply bg-[#600303] !important;
+  }
+}

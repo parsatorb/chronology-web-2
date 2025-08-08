@@ -1,0 +1,12 @@
+@import "./themes/base.css";
+@import "./themes/light.css";
+@import "./themes/dark.css";
+@import "./themes/black.css";
+@import "./themes/white.css";
+
+@font-face {
+  font-family: 'Adamina-Regular';
+  src: url('/Adamina-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
