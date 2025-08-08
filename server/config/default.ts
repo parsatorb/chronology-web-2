@@ -98,7 +98,7 @@ const config: AppConfig = {
   server: {
     port: process.env.BACKEND_PORT,
     cors: {
-      origin: `http://localhost:${process.env.FRONTEND_PORT}`,
+      origin: process.env.FRONTEND_URL || '',
     },
   },
 

@@ -45,7 +45,7 @@ async function main() {
   app.use(clerkMiddleware())
 
   app.use(cors({  
-    origin: ['http://localhost:5174', 'http://localhost:5173'],
+    origin: [process.env.FRONTEND_URL || '', process.env.BACKEND_URL || ''],
     credentials: true
   }));
   app.use(
@@ -81,8 +81,8 @@ async function main() {
   /* ───────────────── start ─────────────────── */
   const PORT = config.server.port ?? 3000;
   server.listen(PORT, () => {
-    console.log(`✅ HTTP  ready on  http://localhost:${PORT}`);
-    console.log(`✅ WS    ready on  ws://localhost:${PORT}`);
+    console.log(`✅ HTTP  ready on  ${process.env.BACKEND_URL}`);
+    console.log(`✅ WS    ready on  ${process.env.BACKEND_URL}`);
   });
 
 }

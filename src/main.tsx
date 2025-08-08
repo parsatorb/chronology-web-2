@@ -49,7 +49,8 @@ function getQueryClient() {
   }
 }
 
-const getBaseUrl = () => 'http://localhost:5174';
+// @ts-ignore
+const getBaseUrl = () => import.meta.env.VITE_BACKEND_URL;
 
 function Root() {
   const queryClient = getQueryClient();

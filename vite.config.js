@@ -13,9 +13,9 @@ export default defineConfig({
   server: {
     port: parseInt(process.env.VITE_PORT),
     proxy: {
-      '/api': 'http://localhost:5174/api',
+      '/api': process.env.BACKEND_URL + '/api',
       '/auth': {
-        target: 'http://localhost:5174',
+        target: process.env.BACKEND_URL,
         changeOrigin: true,
         secure: false,
       },

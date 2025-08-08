@@ -31,7 +31,8 @@ export type TelemetryRequestArgs = string;
 
 export const telemetryApi = createApi({
   reducerPath: 'telemetryApi',
-  baseQuery: fetchBaseQuery({ baseUrl: 'http://localhost:5174/api' }), // Assuming API is served from the same origin under /api
+  // @ts-ignore
+  baseQuery: fetchBaseQuery({ baseUrl: import.meta.env.VITE_BACKEND_URL + '/api' }), // Assuming API is served from the same origin under /api
   tagTypes: ['Telemetry'], // Define tag types for caching and invalidation
   endpoints: (builder) => ({
     getTelemetryData: builder.query<TelemetryDataResponse, TelemetryRequestArgs>({
