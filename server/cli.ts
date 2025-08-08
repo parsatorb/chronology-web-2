@@ -12,7 +12,6 @@ import NewsSearchTool from '@server/tools/news';
 import GoogleSearchTool from '@server/tools/google';
 import WebpageReaderTool from '@server/tools/webpageReader';
 import { populateHistoricalPrices } from './services/evaluation/populate';
-import { runBatchEvaluation } from './services/evaluation';
 import { baseForecast, v2Forecast, smartForecast, enhancedForecast } from './services/forecast';
 
 import { runEvaluationService } from './services/evaluation';
