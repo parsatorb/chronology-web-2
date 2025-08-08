@@ -1,9 +1,9 @@
 /**
  * Unit tests for the NewsRankerTool
  */
-const NewsRankerTool = require('../../../server/tools/newsRanker');
+const NewsRankerTool = require('../../../server/tools/newsRanker').default;
 const { createLLMProvider } = require('../../../server/llm');
-const NewsSearchTool = require('../../../server/tools/news');
+const NewsSearchTool = require('../../../server/tools/news').default;
 
 // Mock the dependencies
 jest.mock('../../../server/llm', () => ({

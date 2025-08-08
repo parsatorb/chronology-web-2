@@ -1,7 +1,7 @@
 /**
  * Unit tests for the ForecastAgent
  */
-const ForecastAgent = require('../../../server/agent/forecast');
+const { ForecastAgent } = require('../../../server/agent/forecast');
 
 // Mock the dependencies
 jest.mock('../../../server/llm', () => ({

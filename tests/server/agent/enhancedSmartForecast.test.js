@@ -1,7 +1,7 @@
 /**
  * Enhanced Smart Forecast Agent Tests
  */
-const EnhancedSmartForecastAgent = require('../../../server/agent/enhancedSmartForecast');
+const { EnhancedSmartForecastAgent } = require('../../../server/agent/enhancedSmartForecast');
 
 // Mock LLM Provider
 class MockLLMProvider {
@@ -54,11 +54,32 @@ class MockNewsRankerTool extends MockNewsTool {
   }
 }
 
+// Mock Wikipedia Tool
+class MockWikipediaTool {
+  constructor(results = []) {
+    this.results = results;
+  }
+
+  async execute(params) {
+    return {
+      results: this.results
+    };
+  }
+
+  getMetadata() {
+    return {
+      name: 'wikipedia',
+      description: 'Mock Wikipedia tool'
+    };
+  }
+}
+
 describe('EnhancedSmartForecastAgent', () => {
   let agent;
   let mockLLM;
   let mockNewsTool;
   let mockNewsRankerTool;
+  let mockWikipediaTool;
 
   beforeEach(() => {
     mockLLM = new MockLLMProvider();
@@ -89,6 +110,19 @@ describe('EnhancedSmartForecastAgent', () => {
         date: '2024-01-02',
         content: 'This is the full content of ranked article 2.',
         relevance_score: 7
+      }
+    ]);
+
+    mockWikipediaTool = new MockWikipediaTool([
+      {
+        title: 'Wikipedia Article 1',
+        extract: 'This is the content of Wikipedia article 1.',
+        url: 'https://en.wikipedia.org/wiki/Article1'
+      },
+      {
+        title: 'Wikipedia Article 2',
+        extract: 'This is the content of Wikipedia article 2.',
+        url: 'https://en.wikipedia.org/wiki/Article2'
       }
     ]);
 
@@ -369,6 +403,93 @@ describe('EnhancedSmartForecastAgent', () => {
     });
   });
 
+  describe('executeQueryWikipedia', () => {
+    test('should execute Wikipedia search when tool is available', async () => {
+      // Add Wikipedia tool
+      agent.tools.wikipedia = mockWikipediaTool;
+
+      // Mock executeTool method
+      agent.executeTool = jest.fn().mockResolvedValue({
+        results: mockWikipediaTool.results
+      });
+
+      const articles = await agent.executeQueryWikipedia(
+        { query: 'test topic', limit: 2 },
+        { today: '2024-01-31' }
+      );
+
+      expect(agent.executeTool).toHaveBeenCalledWith('wikipedia', {
+        query: 'test topic',
+        limit: 2
+      });
+
+      expect(articles).toHaveLength(2);
+      expect(articles[0].title).toBe('Wikipedia Article 1');
+      expect(articles[0].shortId).toBe('W1');
+      expect(articles[0].source).toBe('Wikipedia');
+      expect(articles[0].content).toBe('This is the content of Wikipedia article 1.');
+    });
+
+    test('should return empty array when Wikipedia tool is not available', async () => {
+      // Ensure Wikipedia tool is not available
+      agent.tools.wikipedia = null;
+
+      const articles = await agent.executeQueryWikipedia(
+        { query: 'test topic' },
+        {}
+      );
+
+      expect(articles).toEqual([]);
+    });
+
+    test('should handle errors gracefully', async () => {
+      // Add Wikipedia tool
+      agent.tools.wikipedia = mockWikipediaTool;
+
+      // Mock executeTool method to throw an error
+      agent.executeTool = jest.fn().mockRejectedValue(new Error('API error'));
+
+      // Mock console.error to avoid cluttering test output
+      const originalConsoleError = console.error;
+      console.error = jest.fn();
+
+      const articles = await agent.executeQueryWikipedia(
+        { query: 'test topic' },
+        {}
+      );
+
+      expect(articles).toEqual([]);
+
+      // Restore console.error
+      console.error = originalConsoleError;
+    });
+  });
+
+  describe('getAvailableActions', () => {
+    test('should include Wikipedia action when tool is available', () => {
+      // Add Wikipedia tool
+      agent.tools.wikipedia = mockWikipediaTool;
+      
+      const { actions, descriptions, parameterExamples } = agent.getAvailableActions();
+      
+      expect(actions).toContain('QUERY_WIKIPEDIA');
+      expect(descriptions['QUERY_WIKIPEDIA']).toBeDefined();
+      expect(parameterExamples['QUERY_WIKIPEDIA']).toBeDefined();
+      expect(descriptions['EXPAND_ARTICLES']).toContain('including Wikipedia articles');
+    });
+    
+    test('should exclude Wikipedia action when tool is not available', () => {
+      // Ensure Wikipedia tool is not available
+      agent.tools.wikipedia = null;
+      
+      const { actions, descriptions } = agent.getAvailableActions();
+      
+      expect(actions).not.toContain('QUERY_WIKIPEDIA');
+      expect(descriptions['QUERY_WIKIPEDIA']).toBeUndefined();
+      expect(descriptions['EXPAND_ARTICLES']).not.toContain('including Wikipedia articles');
+    });
+  });
+
   describe('executeQueryNews', () => {
     test('should use news_ranker tool if available', async () => {
       // Add news_ranker tool
@@ -619,6 +740,97 @@ describe('EnhancedSmartForecastAgent', () => {
       const forecast = await agent.executeMakeForecast('Will it rain?', articles, null);
 
       expect(forecast).toBe('{"Yes": 55, "No": 45}');
+    });
+  });
+
+  describe('process with Wikipedia', () => {
+    test('should handle Wikipedia query action when tool is available', async () => {
+      // Add Wikipedia tool
+      agent.tools.wikipedia = mockWikipediaTool;
+      
+      // Mock the necessary methods
+      agent.chooseNextAction = jest.fn()
+        .mockResolvedValueOnce({
+          action: 'QUERY_WIKIPEDIA',
+          reasoning: 'Need to search Wikipedia for information',
+          parameters: { query: 'test topic' }
+        })
+        .mockResolvedValueOnce({
+          action: 'MAKE_FORECAST',
+          reasoning: 'Ready to make forecast',
+          parameters: { Yes: 60, No: 40 }
+        });
+
+      agent.executeQueryWikipedia = jest.fn().mockResolvedValue([
+        { 
+          title: 'Wikipedia Article', 
+          date: '2024-01-01',
+          content: 'Wikipedia content',
+          source: 'Wikipedia',
+          shortId: 'W1'
+        }
+      ]);
+
+      agent.executeMakeForecast = jest.fn().mockResolvedValue({
+        reasoning: 'Based on Wikipedia information',
+        forecast: { Yes: 60, No: 40 }
+      });
+
+      agent.addMemory = jest.fn();
+
+      const result = await agent.process('Will it happen?', {});
+
+      expect(result.forecast).toEqual({
+        reasoning: 'Based on Wikipedia information',
+        forecast: { Yes: 60, No: 40 }
+      });
+      expect(result.decision_history).toHaveLength(2);
+      expect(result.decision_history[0].action).toBe('QUERY_WIKIPEDIA');
+      expect(agent.executeQueryWikipedia).toHaveBeenCalled();
+    });
+
+    test('should skip Wikipedia query action when tool is not available', async () => {
+      // Ensure Wikipedia tool is not available
+      agent.tools.wikipedia = null;
+      
+      // Mock the necessary methods
+      agent.chooseNextAction = jest.fn()
+        .mockResolvedValueOnce({
+          action: 'QUERY_WIKIPEDIA', // This should be skipped
+          reasoning: 'Need to search Wikipedia for information',
+          parameters: { query: 'test topic' }
+        })
+        .mockResolvedValueOnce({
+          action: 'QUERY_NEWS', // Fallback to news
+          reasoning: 'Need to search news instead',
+          parameters: { query: 'test topic' }
+        })
+        .mockResolvedValueOnce({
+          action: 'MAKE_FORECAST',
+          reasoning: 'Ready to make forecast',
+          parameters: { Yes: 50, No: 50 }
+        });
+
+      agent.executeQueryWikipedia = jest.fn();
+      
+      agent.executeQueryNews = jest.fn().mockResolvedValue([
+        { title: 'News Article', date: '2024-01-01' }
+      ]);
+
+      agent.executeMakeForecast = jest.fn().mockResolvedValue({
+        reasoning: 'Based on news information',
+        forecast: { Yes: 50, No: 50 }
+      });
+
+      agent.addMemory = jest.fn();
+
+      const result = await agent.process('Will it happen?', {});
+
+      expect(result.forecast).toEqual({
+        reasoning: 'Based on news information',
+        forecast: { Yes: 50, No: 50 }
+      });
+      expect(agent.executeQueryWikipedia).not.toHaveBeenCalled();
     });
   });
 

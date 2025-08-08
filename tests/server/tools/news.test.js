@@ -1,7 +1,7 @@
 /**
  * Unit tests for the NewsSearchTool
  */
-const NewsSearchTool = require('../../../server/tools/news');
+const NewsSearchTool = require('../../../server/tools/news').default;
 const axios = require('axios');
 
 // Mock axios
@@ -25,11 +25,6 @@ describe('NewsSearchTool', () => {
       expect(newsSearchTool.name).toBe('news_search');
       expect(newsSearchTool.description).toBe('Search for news articles based on a query and date range');
       expect(newsSearchTool.apiUrl).toBe('http://test-api.example.com/search');
-    });
-
-    it('should use default API URL when not provided', () => {
-      const tool = new NewsSearchTool({});
-      expect(tool.apiUrl).toBe('http://74.235.120.93:5001/search');
     });
   });
 

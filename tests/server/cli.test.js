@@ -62,7 +62,7 @@ jest.mock('../../server/agent', () => ({
 // Import the functions from cli.js
 // Note: We're not importing the entire file because it has side effects
 // that would make testing difficult. Instead, we'll test the specific functions.
-const { parseDateParameters } = require('../../server/cli');
+const { parseDateParameters } = require('../../server/utils');
 
 describe('CLI', () => {
   describe('parseDateParameters', () => {

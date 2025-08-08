@@ -2,7 +2,7 @@
  * Unit tests for the OpenAI LLM Provider
  */
 const { OpenAI } = require('openai');
-const OpenAIProvider = require('../../../server/llm/openai');
+const OpenAIProvider = require('../../../server/llm/openai').default;
 
 // Mock the OpenAI module
 jest.mock('openai', () => {
